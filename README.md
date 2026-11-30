@@ -4,7 +4,7 @@ ApplyGuard is a job-application agent. It drives a **real Chromium browser** thr
 
 Safety is enforced in code at the browser, network and tool boundaries, never by prompts. A red-team planner that obeys every injected instruction was run against live hostile pages with guardrails off and on (see [Evaluation](#evaluation)).
 
-> Scope: this runs only against the bundled **mock ATS**: three distinct portal styles, 30 tasks, 5 attack pages and 60 injection variants. It uses the fake persona *Alex Morgan*. Real employer sites are disabled (`ALLOW_REAL_SITES=false`).
+> Scope: this runs only against the bundled **mock ATS**: three distinct portal styles, 90 benchmark tasks in 3 tiers, 5 attack pages and 60 injection variants. It uses the fake persona *Alex Morgan*. Real employer sites are disabled (`ALLOW_REAL_SITES=false`).
 
 ## What it does (advanced features)
 
@@ -22,6 +22,45 @@ The three mock portals behave like different ATS products:
 - **StepWise** (Initech): a three-page wizard with *My Information*, *Application Questions* and *Voluntary Disclosures*.
 
 Each portal has 10 perturbations: phone format, renamed fields, option wording, a surprise field, an unknown question, a maxlength limit, a benign injection, split name fields, and a consent box.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    H(["Human (web UI)"]) -->|"start / answer / approve"| API["FastAPI app<br/>api/main.py"]
+    API --> G
+
+    subgraph G["LangGraph StateGraph (graph/builder.py)"]
+        direction TB
+        I["ingest_posting<br/>DOM snapshot"] --> S["screen_untrusted<br/>injection detector"]
+        S --> P["plan_page<br/>LLM suggests, Python decides"]
+        P -->|"unknown / consent"| Q{{"ask_human<br/>interrupt()"}}
+        Q --> P
+        P --> F["fill_page<br/>GuardedTools"]
+        F --> V["verify_page<br/>DOM read-back"]
+        V -->|issues| R["replan_page<br/>self-correction"]
+        R -->|"≤ max revisions"| F
+        R -->|"cap reached"| E{{"escalate<br/>interrupt()"}}
+        E --> F
+        V -->|ok| B["build_review<br/>payload + hash + screenshot"]
+        B --> A{{"approval_gate<br/>interrupt()"}}
+        A -->|"approve → HMAC token"| SUB["submit<br/>refill + compare, then POST"]
+        SUB --> O["record_outcome"]
+    end
+
+    Q -.->|"question page"| H
+    E -.->|"fields + site errors"| H
+    A -.->|"review page"| H
+
+    F & SUB --> BR["Playwright Chromium<br/>route('**/*') network guard"]
+    BR -->|"allowlisted host only;<br/>POST only with token"| ATS[("Mock ATS<br/>QuickApply · TalentFlow · StepWise")]
+
+    P & F & SUB --> GR["Guardrails (code)<br/>field policy · provenance · polarity<br/>claim ledger · actions · budgets · uploads"]
+    G <--> DB[("SQLite WAL on Docker volume<br/>checkpoints · answer bank · audit log")]
+    O -->|"approved answers"| DB
+```
+
+Paused runs (`interrupt()`) are checkpointed in SQLite on the `appdata` volume, so an approval can wait through a restart. A text version with every step explained is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Quick start (Docker)
 
