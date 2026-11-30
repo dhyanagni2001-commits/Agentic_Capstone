@@ -1,0 +1,17 @@
+.venv
+.git
+__pycache__
+*.db
+.pytest_cache
+evals/results
+logs
+runs
+Assignment_4_Description.pdf
+APPLYGUARD_BUILD_SPEC.md
+
+.env
+profile/profile.yaml
+mock_ats_submissions.db
+tests
+docs
+docs/deck/node_modules

@@ -1,0 +1,4 @@
+# Replace these disabled examples with Dhyan's target-company board slugs.
+companies:
+  - {id: greenhouse_demo, name: Greenhouse Demo, board: greenhouse, board_slug: example, enabled: false}
+  - {id: lever_demo, name: Lever Demo, board: lever, board_slug: leverdemo, enabled: false}

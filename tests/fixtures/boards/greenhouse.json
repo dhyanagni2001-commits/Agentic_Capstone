@@ -1,0 +1,13 @@
+{
+  "jobs": [
+    {
+      "id": 101,
+      "title": "Software Engineer, New Grad",
+      "updated_at": "2026-11-27T12:00:00Z",
+      "location": {"name": "Remote - US"},
+      "absolute_url": "https://boards.greenhouse.io/example/jobs/101",
+      "content": "<p>Build safe Python services.</p>"
+    }
+  ],
+  "meta": {"total": 1}
+}

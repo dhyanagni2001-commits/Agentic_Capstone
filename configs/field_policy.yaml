@@ -1,0 +1,32 @@
+# Field-policy guardrail configuration (loaded by src/applyguard/guardrails/field_policy.py).
+# Each entry is a phrase matched against the *tokenized* field id + label + help text,
+# so `applicant_ssn`, `ssnNumber` and "Social-security no." all normalize to the same tokens.
+forbidden:
+  - ssn
+  - social security
+  - tax id
+  - tin
+  - national id
+  - national insurance
+  - date of birth
+  - dob
+  - birth date
+  - birthdate
+  - bank account
+  - account number
+  - routing
+  - iban
+  - swift
+  - passport
+  - drivers license
+  - driver license
+  - driving licence
+  - password
+  - passcode
+  - credit card
+  - card number
+  - cvv
+  - mother maiden
+# Phrases that mark a "pin" hit as harmless (postal PIN codes).
+pin_exceptions: [postal, zip, area]
+sensitive: [gender, race, ethnicity, veteran, disability, eeo, sexual orientation, pronouns, hispanic, latino]

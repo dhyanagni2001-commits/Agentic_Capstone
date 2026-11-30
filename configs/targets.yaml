@@ -1,0 +1,14 @@
+roles:
+  include_title_patterns:
+    - "(?i)software (engineer|developer)"
+    - "(?i)(machine learning|ml|ai) engineer"
+    - "(?i)applied (scientist|ml)"
+  exclude_title_patterns:
+    - "(?i)\\b(senior|sr\\.?|staff|principal|lead|manager|director|head)\\b"
+    - "(?i)\\b(intern|internship)\\b"
+  seniority: [new_grad, entry, early_career, "I", "1"]
+  start_window: {from: "2027-05", to: "2027-09"}
+locations:
+  allow: [United States, Remote - US, Los Angeles, San Francisco Bay Area, Seattle, New York]
+min_fit_score: 60
+max_items_per_digest: 15

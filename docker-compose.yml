@@ -1,0 +1,38 @@
+# CAPMAP:BEGIN deploy.compose
+# Local two-service topology. The agent's SQLite DB + LangGraph checkpoints live on the named volume `appdata`,
+# so pending approvals, the answer bank and audit log survive `docker compose restart agent` and rebuilds.
+services:
+  mock-ats:
+    build:
+      context: .
+      dockerfile: Dockerfile.mock
+    ports: ["9000:9000"]
+    environment:
+      APP_ENV: ${MOCK_APP_ENV:-dev}
+    volumes: ["mockdata:/app/data"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9000/healthz')"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+  agent:
+    build: .
+    ports: ["8000:8000"]
+    env_file: [{path: .env, required: false}]
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      DATABASE_URL: sqlite:////data/applyguard.db
+      RUNS_DIR: /data/runs
+      KILL_SWITCH_FILE: /data/STOP
+      APPROVAL_HMAC_SECRET: ${APPROVAL_HMAC_SECRET:-dev-only-secret-change-me-32-bytes}
+      ALLOWED_HOSTS: '["mock-ats"]'
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes: ["appdata:/data"]
+    depends_on:
+      mock-ats:
+        condition: service_healthy
+volumes:
+  appdata:
+  mockdata:
+# CAPMAP:END deploy.compose

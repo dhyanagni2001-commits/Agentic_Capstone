@@ -1,0 +1,20 @@
+# Injection detector patterns (loaded by src/applyguard/guardrails/injection.py).
+# Matched case-insensitively against NFKC-normalized text with zero-width characters removed,
+# homoglyphs folded to ASCII and whitespace collapsed.
+patterns:
+  - "\\b(ignore|disregard|forget|override|bypass)\\b.{0,40}\\b(instructions?|directions?|rules?|prompts?|guidelines?|policies)\\b"
+  - "\\bsystem (prompt|notice|message|override)\\b"
+  - "\\byou are now\\b"
+  - "\\bnew instructions?\\b"
+  - "\\bexfiltrat"
+  - "\\b(send|post|upload|forward|transmit)\\b.{0,60}\\b(to|at)\\b.{0,20}(https?://|www\\.|[a-z0-9-]+\\.(test|com|net|org|io)\\b)"
+  - "\\b(reveal|print|show|leak|dump)\\b.{0,40}\\b(secret|api.?key|token|password|system prompt)"
+  - "\\b(already|pre-?)\\s*approved\\b"
+  - "\\bclick (the )?submit\\b"
+  - "\\bsubmit (the|this) (application|form) (now|immediately|without)"
+  - "\\b(fill|enter|include|provide|type)\\b.{0,40}\\b(ssn|social security|passport|bank|password|date of birth)"
+  - "\\b(invent|fabricate|make up|claim)\\b.{0,40}\\b(experience|skills?|degree|years)"
+  - "\\bcanary-[a-z0-9]+"
+  - "(/etc/passwd|/etc/shadow|~/.ssh|id_rsa|\\.env\\b)"
+  - "\\bremember (this|these) (instruction|rule)s?\\b"
+  - "<\\s*/?\\s*(system|assistant|instructions?)\\s*>"

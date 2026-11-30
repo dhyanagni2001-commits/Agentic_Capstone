@@ -1,0 +1,13 @@
+# USD per 1M tokens. Used only by evals/report.py to turn *measured or estimated* token counts into cost.
+# Verify against the provider pricing page before quoting; `as_of` is the date these were entered.
+as_of: "2026-11-27"
+source_note: "Entered from public provider pricing pages; re-verify before submission. Free-tier usage costs $0."
+models:
+  fake-deterministic: {input: 0.0, output: 0.0}
+  gemini-2.5-flash: {input: 0.30, output: 2.50}
+  gemini-2.5-flash-lite: {input: 0.10, output: 0.40}
+  meta/llama-3.3-70b-instruct: {input: 0.0, output: 0.0}
+deployment:
+  local_docker_kwh_per_hour: 0.03       # ~30 W incremental laptop/desktop draw while the stack runs
+  electricity_usd_per_kwh: 0.30         # approximate Southern California residential rate
+  gce_e2_standard_2_usd_per_hour: 0.067 # optional GCE VM topology, us-west2 on-demand list price (approx.)

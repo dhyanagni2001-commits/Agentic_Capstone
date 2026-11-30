@@ -1,0 +1,3 @@
+# Default allowlisted hosts (used when ALLOWED_HOSTS is not set) and upload keys.
+hosts: [localhost, 127.0.0.1, mock-ats]
+upload_keys: [resume]

@@ -1,0 +1,6 @@
+services:
+  agent:
+    environment:
+      APP_ENV: eval
+      APPLICATIONS_PER_HOUR: 1000
+

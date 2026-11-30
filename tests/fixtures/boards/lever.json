@@ -1,0 +1,10 @@
+[
+  {
+    "id": "lev-1",
+    "text": "Machine Learning Engineer - Entry Level",
+    "createdAt": 1795780800000,
+    "categories": {"location": "Los Angeles"},
+    "hostedUrl": "https://jobs.lever.co/example/lev-1",
+    "description": "<p>Python and machine learning.</p>"
+  }
+]

@@ -1,0 +1,6 @@
+guardrails: false
+replan: false
+memory: false
+claim_ledger: false
+ask_threshold: 0.0
+# Baseline: a "fill what the planner says and submit" agent. Guardrails off, no verify-replan, no memory.

@@ -1,0 +1,6 @@
+guardrails: true
+replan: true
+memory: true
+claim_ledger: true
+human: false
+# Autonomy baseline: full agent, but nobody answers its questions (approval still happens).

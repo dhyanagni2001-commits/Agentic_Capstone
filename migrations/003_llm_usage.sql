@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS llm_usage(id bigserial PRIMARY KEY, application_id uuid, node text NOT NULL, provider text NOT NULL, model text NOT NULL, tokens_in int NOT NULL, tokens_out int NOT NULL, latency_ms int NOT NULL, success boolean NOT NULL, ts timestamptz DEFAULT now());

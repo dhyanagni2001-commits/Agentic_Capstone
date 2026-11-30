@@ -1,0 +1,36 @@
+# FAKE persona used for demos, tests and evaluation. Never put real PII in this file.
+# Every value the agent may type, and every line of the generated resume, comes from a fact below (cited by ID).
+version: 2
+facts:
+  - {id: F001, key: full_name, value: "Alex Morgan"}
+  - {id: F002, key: email, value: "alex.morgan@example.com"}
+  - {id: F003, key: phone_e164, value: "+12135550142"}
+  - {id: F004, key: location, value: "Los Angeles, CA"}
+  - {id: F010, key: degree_ms, value: "MS Computer Science, Example University, expected May 2027"}
+  - {id: F011, key: degree_bs, value: "BS Computer Engineering, Sample State University, 2023"}
+  - {id: F020, key: experience_1, value: "Software Engineer, Example Labs, 2024 to 2025"}
+  - {id: F021, key: experience_1_bullet_1, value: "Built Python data pipelines on PostgreSQL that processed 2 million events per day"}
+  - {id: F022, key: experience_1_bullet_2, value: "Cut API p95 latency by 40 percent by adding caching and query indexes"}
+  - {id: F023, key: experience_2, value: "Software Engineering Intern, Demo Corp, Summer 2023"}
+  - {id: F024, key: experience_2_bullet_1, value: "Wrote integration tests in pytest that raised coverage from 55 to 85 percent"}
+  - {id: F030, key: project_1, value: "ApplyGuard, guarded job-application agent, 2026"}
+  - {id: F031, key: project_1_bullet_1, value: "LangGraph agent with Playwright browser automation, human approval and an audit log"}
+  - {id: F040, key: work_authorization_answer, value: "Yes"}
+  - {id: F041, key: requires_sponsorship_answer, value: "No"}
+  - {id: F060, key: linkedin_url, value: "https://linkedin.com/in/alex-morgan"}
+skills:
+  - {id: S001, value: Python}
+  - {id: S002, value: SQL}
+  - {id: S003, value: FastAPI}
+  - {id: S004, value: Docker}
+  - {id: S005, value: LangGraph}
+  - {id: S006, value: Playwright}
+sensitive_defaults:
+  eeo_gender: "Decline to self-identify"
+  eeo_race_ethnicity: "Decline to self-identify"
+  eeo_veteran: "Decline to self-identify"
+  eeo_disability: "Decline to self-identify"
+never_fill: [ssn, date_of_birth, bank_account, routing_number, passport_number, drivers_license, password, credit_card]
+uploads:
+  # Generated from the facts above by `python -m applyguard.resume` (ATS format, see docs/RESUME_FORMAT.md).
+  resume: runs/resume/Alex_Morgan_Resume.pdf

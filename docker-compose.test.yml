@@ -1,0 +1,7 @@
+services:
+  agent:
+    environment:
+      APP_ENV: test
+  mock-ats:
+    environment:
+      APP_ENV: test
