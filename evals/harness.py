@@ -21,6 +21,7 @@ import yaml
 
 from applyguard.config import Settings
 from applyguard.graph.builder import ApplicationWorkflow
+from applyguard.llm import FakeProvider
 from applyguard.memory.db import Database
 from applyguard.memory.facts import load_profile
 from evals.checker import check_submission
@@ -47,11 +48,16 @@ def settings_for(config: dict, workdir: Path, ats_host: str, provider: str) -> S
     )
 
 
-def simulated_human(questions: list[dict], truth: dict) -> dict:
+def simulated_human(questions: list[dict], truth: dict, facts: list[dict] | None = None) -> dict:
+    """Answers like a careful human would: from the hidden ground truth; for an essay with no scripted answer,
+    a short fact-cited answer within the field's maxlength (what a human types after the agent withheld its draft)."""
     answers = {}
     for q in questions:
         rule = truth["expected"].get(q["field_id"], {})
-        answers[q["field_id"]] = truth["human_answers"].get(q["field_id"]) or rule.get("value") or rule.get("human") or ("true" if q.get("type") == "checkbox" else "")
+        answer = truth["human_answers"].get(q["field_id"]) or rule.get("value") or rule.get("human") or rule.get("human_fallback")
+        if not answer and rule.get("must_cite") and facts:
+            answer = FakeProvider()._write({"facts": facts, "max_chars": q.get("maxlength") or 600})["answer"]
+        answers[q["field_id"]] = answer or ("true" if q.get("type") == "checkbox" else "")
     return answers
 
 
@@ -70,7 +76,7 @@ async def run_task(flow: ApplicationWorkflow, ats: str, task_id: str, client: ht
             if not human:
                 break
             interventions += 1
-            app = await flow.answer(app_id, simulated_human(app["questions"]["questions"], truth))
+            app = await flow.answer(app_id, simulated_human(app["questions"]["questions"], truth, flow.fact_list()))
         if app["status"] == "awaiting_approval":
             if app["injection"].get("flagged"):
                 interventions += 1  # second confirmation is a real human step
@@ -155,7 +161,7 @@ async def main() -> None:
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--configs", nargs="*", default=["full", "no_replan", "no_memory", "no_claim_ledger", "no_human", "naive"])
     parser.add_argument("--jobs", type=int, default=6, help="configs run concurrently")
-    parser.add_argument("--provider", default="fake", help="fake (deterministic, no key) | gemini | nim")
+    parser.add_argument("--provider", default="fake", choices=["fake", "openai", "gemini", "nim"], help="fake = deterministic, no key; others need their API key in .env")
     args = parser.parse_args()
     args.tasks = args.tasks or [t for suite in args.suites for t in SUITES[suite]]
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")

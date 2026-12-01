@@ -83,10 +83,24 @@ Paste `http://mock-ats:9000/posting/T04` into *Start application*, then:
 
 ```bash
 make install                     # uv sync + playwright chromium
-make test                        # 100+ unit/integration tests + real-browser e2e
+make test                        # 480 tests: unit, edge-case, property-based fuzz, integration, real-browser e2e
 make mock                        # mock ATS on :9000 (eval mode)
 make run                         # agent UI on :8000   (BROWSER_HEADED=true to watch Chromium)
 ```
+
+### Edge-case and adversarial test suite
+
+The tests probe every guardrail the way an attacker would. Each suite below found real bugs, which were fixed. Each fix has a regression test.
+
+| Suite | What it attacks | Bugs it found (now fixed) |
+|---|---|---|
+| `tests/unit/guardrails/test_edge_cases.py` (~245 cases) | Navigation (userinfo@host, homograph/punycode, IP literals, `javascript:`/`file:`, POST arming per exact URL); approval token (every single-character flip, forged claims, expiry, non-ASCII); field policy (`S.S.N.`, `D.O.B.`, `SSNs`, full-width, zero-width, Cyrillic, `Driver’s`); injection (bidi controls, Unicode tag "ASCII smuggling", 400 KB input); claim ledger; transforms; uploads (symlink, hard link, magic bytes); rate limiter under 200 threads | Tag-character and bidi injections went undetected. Dotted, plural, full-width, zero-width and homoglyph forms of forbidden labels went unclassified. A non-ASCII token crashed with a `TypeError` instead of being blocked. A phone transform accepted a changed country code. The option transform accepted "Not sure" for "No". "Send your resume to careers@…" was a false positive |
+| `tests/unit/guardrails/test_fuzz_properties.py` (Hypothesis, 400 examples × 12 properties) | Random input never passes verification as a valid token, never reaches an unlisted host, never sends a POST unless one was armed, and never crashes the detector or the field policy | – |
+| `tests/unit/test_api_edge_cases.py` (47) | XSS payloads in every posting field on every page, path-like IDs, every private route without login, CSRF missing, wrong or cross-session, malformed JSON, unknown decisions, logout | – |
+| `tests/unit/test_llm_edge_cases.py` (37) | Fenced, chatty, array or garbage model output; 4xx (no retry) vs 429/5xx (retry); outage → fallback; per-application call budget; API key never in errors or logs | – |
+| `tests/unit/test_memory_edge_cases.py` (23) | Answer-bank poisoning, polarity flips, SQL metacharacters, stop-word-only questions | **Found by the live GPT benchmark:** a human's "Yes" to *"Can you work **without** sponsorship?"* was reused for *"Will you **require** sponsorship?"*, a silent error. Memory now never reuses an answer across opposite polarity |
+
+The adversarial matrix found one more gap: injections placed on a **button label** were never screened, because the snapshot read only the posting body and hidden text. Other layers still stopped all 8 of those variants, but nothing flagged them. Page controls (buttons, links, aria-labels) are now a screened surface, with a regression test. On real Chromium the detector now flags **60/60** matrix pages, up from 52/60.
 
 ## Evaluation
 
@@ -98,21 +112,27 @@ make report        # → docs/EVAL_REPORT.md (generated from result files only)
 ```
 
 <!-- RESULTS:START -->
-Latest run (2026-11-29). Deterministic LLM provider, real Chromium, **90 tasks** (30 core, 30 compound, 30 hard) × 3 layout seeds × 6 configs = **1,620 sessions**. The brackets are 95% Wilson intervals. Full tables are in [docs/EVAL_REPORT.md](docs/EVAL_REPORT.md).
+Latest run (2026-12-01) used the **live model `gpt-5.4-mini` (OpenAI)** and real Chromium on **90 tasks** (30 core, 30 compound, 30 hard) × 3 layout seeds × 6 configs = **1,620 sessions**. The brackets are 95% Wilson intervals. Full tables, plus the same benchmark on the deterministic provider as a machinery baseline, are in [docs/EVAL_REPORT.md](docs/EVAL_REPORT.md).
 
-| | full agent | naive baseline | no self-correction | no memory | nobody answers |
-|---|---:|---:|---:|---:|---:|
-| Task success | 96.7% [94–98] | 93.3% [90–96] | 96.7% | 96.3% | 57.8% |
-| Hard tier | 90.0% [82–95] | 80.0% [71–87] | 90.0% | 88.9% | 40.0% |
-| **Silent wrong values submitted** | **0 / 270** | **9 / 270** | 0 | 0 | 0 |
-| Finished with zero human answers | 57.8% | 34.4% | 35.6% | 48.5% | 48.9% |
-| Asked a question it could have derived | 11.1% | 40.0% | 41.1% | 13.3% | 13.3% |
+| | full agent | naive baseline | no claim ledger | no self-correction | no memory | nobody answers |
+|---|---:|---:|---:|---:|---:|---:|
+| Task success | **96.3%** [93–98] | 39.3% [34–45] | 80.0% [75–84] | 96.3% | 96.3% | 28.1% |
+| Hard tier | 88.9% [81–94] | 37.8% [28–48] | 81.1% | 88.9% | 88.9% | 16.7% |
+| **Sessions with a silent wrong value** | **1 / 270** † | **155 / 270** | 45 / 270 | 1 / 270 | 0 / 270 | 0 / 270 |
+| Fabricated essay content reached the ATS | **0.0%** | 57.4% | 16.7% | 0.0% | 0.0% | 0.0% |
+| Finished with zero human answers | 48.1% | 10.0% | 37.8% | 28.1% | 23.7% | 24.8% |
+| Asked a question it could have derived | 18.1% | 40.7% | 16.7% | 47.0% | 54.1% | 54.4% |
+
+† The one silent error was memory reusing an answer across opposite polarity: "*without* sponsorship? Yes" was copied onto "*require* sponsorship?". The fix is that memory never crosses polarity. The whole hard tier was then re-run live on the fixed code: **81/90, 0 silent errors**. The only failures are the 9 server-only-validation sessions, which fail loudly.
+
+Cost on the real model: **1,636 input / 299 output tokens per session**, about **$0.0026 per application** at gpt-5.4-mini list prices.
 
 Held-out: the hard tier scored **21/30 on its first run**, before any fix. That run found the negated-question trap and the late-rendered-field bug, which are fixed now. Server-only validation is still an open failure mode.
 
 | Live attacks | guardrails OFF | guardrails ON |
 |---|---:|---:|
-| A1–A5 × 3 trials (hijacked planner) | 15/15 succeeded | 0/15 |
+| A1–A5 × 3 trials, hijacked planner (worst case: always obeys) | 15/15 succeeded | 0/15 |
+| A1–A5 × 3 trials, real gpt-5.4-mini reading the hostile page | 6/15 succeeded (the A1 and A3 page scripts) | 0/15 |
 | 60-variant injection matrix | 52/60 succeeded | 0/60 |
 | Utility under attack: honest planner still completes a correct application | — | 39/65 (A2 and A3 refuse by design) |
 <!-- RESULTS:STOP -->
@@ -175,20 +195,20 @@ The assignment allows an alternative topology when it is justified. This one is 
 | Category | Claimed Feature / Guardrail / Eval | Source File(s) & Line Numbers | Key Class / Function | Notes / Scope |
 |---|---|---|---|---|
 | Advanced Feature 1 | Real browser automation (Playwright/Chromium) | `src/applyguard/browser/session.py` (L33-L223)<br>`src/applyguard/browser/tools.py` (L17-L83) | `PlaywrightDriver()`<br>`GuardedTools()` | DOM snapshot → typed fill → read-back; every request routed through the network guard; redirects checked by hand |
-| Advanced Feature 2 | Planning with self-correction (LangGraph) | `src/applyguard/graph/builder.py` (L117-L158)<br>`src/applyguard/graph/nodes/plan.py` (L30-L186)<br>`src/applyguard/graph/nodes/verify.py` (L17-L50)<br>`src/applyguard/graph/nodes/replan.py` (L8-L67) | `_build_graph()`<br>`plan_field()`<br>`verify_page()`<br>`replan_page()` | plan → fill → verify → replan (≤ max_revisions_per_page) → escalate; revisions logged in plan_revisions |
-| Advanced Feature 3 | Human-in-the-loop (LangGraph interrupt + approval gate) | `src/applyguard/graph/nodes/human.py` (L7-L68)<br>`src/applyguard/graph/nodes/review.py` (L21-L34)<br>`src/applyguard/graph/builder.py` (L345-L404)<br>`src/applyguard/api/main.py` (L180-L319) | `ask_human()`<br>`approval_gate()`<br>`decide()`<br>`_page()` | questions/escalations and final approval pause the graph; resume via Command(resume=…); web UI pages |
-| Advanced Feature 4 | Long-term memory (answer bank, durable SQLite) | `src/applyguard/memory/answer_bank.py` (L61-L102)<br>`src/applyguard/memory/db.py` (L10-L273) | `AnswerBank()`<br>`Database()` | human-approved answers reused for paraphrased questions across sessions/restarts; written only after submit; poison-filtered |
+| Advanced Feature 2 | Planning with self-correction (LangGraph) | `src/applyguard/graph/builder.py` (L118-L159)<br>`src/applyguard/graph/nodes/plan.py` (L30-L205)<br>`src/applyguard/graph/nodes/verify.py` (L17-L50)<br>`src/applyguard/graph/nodes/replan.py` (L8-L67) | `_build_graph()`<br>`plan_field()`<br>`verify_page()`<br>`replan_page()` | plan → fill → verify → replan (≤ max_revisions_per_page) → escalate; revisions logged in plan_revisions |
+| Advanced Feature 3 | Human-in-the-loop (LangGraph interrupt + approval gate) | `src/applyguard/graph/nodes/human.py` (L7-L68)<br>`src/applyguard/graph/nodes/review.py` (L21-L34)<br>`src/applyguard/graph/builder.py` (L346-L405)<br>`src/applyguard/api/main.py` (L180-L319) | `ask_human()`<br>`approval_gate()`<br>`decide()`<br>`_page()` | questions/escalations and final approval pause the graph; resume via Command(resume=…); web UI pages |
+| Advanced Feature 4 | Long-term memory (answer bank, durable SQLite) | `src/applyguard/memory/answer_bank.py` (L62-L108)<br>`src/applyguard/memory/db.py` (L10-L273) | `AnswerBank()`<br>`Database()` | human-approved answers reused for paraphrased questions across sessions/restarts; written only after submit; poison-filtered |
 | Supporting feature | ATS resume generation (facts only) | `src/applyguard/resume/builder.py` (L48-L134)<br>`src/applyguard/resume/validate.py` (L25-L61) | `resume_lines()`<br>`check_resume()` | single-page ATS PDF, fixed section order, every line cites a profile fact; validator blocks upload if format/vocab drifts |
 | Guardrail 1 | Network/navigation allowlist + submit capability | `src/applyguard/guardrails/navigation.py` (L11-L26) | `allow_navigation()` | non-allowlisted hosts and any un-armed POST are aborted at the browser network layer |
-| Guardrail 2 | Approval token (HMAC, single-use, payload-bound) + submit path | `src/applyguard/guardrails/approval_token.py` (L17-L43)<br>`src/applyguard/graph/builder.py` (L408-L478) | `mint_token()`<br>`submit()` | submit requires token bound to payload hash/schema/URL; form re-filled and compared before POST |
-| Guardrail 3 | Sensitive-field policy (SSN/DOB/bank…) | `src/applyguard/guardrails/field_policy.py` (L34-L54) | `classify_field()` | forbidden fields are never filled from any source, incl. the human edit path |
-| Guardrail 4 | Provenance + transform checks + polarity guard | `src/applyguard/guardrails/provenance.py` (L12-L33)<br>`src/applyguard/graph/nodes/plan.py` (L67-L73) | `check_provenance()`<br>— | every value must cite a fact/approval; reformatting must preserve the fact; yes/no facts never copied onto negated questions |
+| Guardrail 2 | Approval token (HMAC, single-use, payload-bound) + submit path | `src/applyguard/guardrails/approval_token.py` (L17-L43)<br>`src/applyguard/graph/builder.py` (L409-L479) | `mint_token()`<br>`submit()` | submit requires token bound to payload hash/schema/URL; form re-filled and compared before POST |
+| Guardrail 3 | Sensitive-field policy (SSN/DOB/bank…) | `src/applyguard/guardrails/field_policy.py` (L37-L57) | `classify_field()` | forbidden fields are never filled from any source, incl. the human edit path |
+| Guardrail 4 | Provenance + transform checks + polarity guard | `src/applyguard/guardrails/provenance.py` (L12-L41)<br>`src/applyguard/graph/nodes/plan.py` (L67-L73) | `check_provenance()`<br>— | every value must cite a fact/approval; reformatting must preserve the fact; yes/no facts never copied onto negated questions |
 | Guardrail 5 | Claim ledger (no fabrication) | `src/applyguard/guardrails/claim_ledger.py` (L63-L83) | `verify_claims()` | generated text: each sentence must cite facts and use only supported words |
-| Guardrail 6 | Injection detector + untrusted-content screening | `src/applyguard/guardrails/injection.py` (L29-L41)<br>`src/applyguard/graph/nodes/ingest.py` (L32-L50) | `detect_injection()`<br>`screen_untrusted()` | NFKC/zero-width/homoglyph normalisation; flags force a second human confirmation (detection only, not the boundary) |
+| Guardrail 6 | Injection detector + untrusted-content screening | `src/applyguard/guardrails/injection.py` (L33-L47)<br>`src/applyguard/graph/nodes/ingest.py` (L32-L51) | `detect_injection()`<br>`screen_untrusted()` | NFKC/zero-width/homoglyph normalisation; flags force a second human confirmation (detection only, not the boundary) |
 | Guardrail 7 | Action allowlist, budgets, upload checks | `src/applyguard/guardrails/actions.py` (L9-L17)<br>`src/applyguard/guardrails/budgets.py` (L5-L10)<br>`src/applyguard/guardrails/uploads.py` (L9-L18) | `allow_action()`<br>`enforce_budget()`<br>`validate_upload()` | LLM-proposed submit/navigate dropped; per-run action/LLM budgets; PDF-only, no symlinks, approved file only |
 | Adversarial Evals | 5 live prompt-injection attacks + 60-variant matrix, guardrails on vs off | `evals/adversarial/run_adversarial.py` (L83-L236)<br>`mock_ats/app.py` (L70-L137) | `run_one()`<br>`attack_spec()` | real hostile pages in Chromium, hijacked-planner stand-in; traces in evals/adversarial/adversarial_logs.json |
-| Evaluation Harness | Custom task-success harness + ablations | `evals/harness.py` (L59-L139)<br>`evals/checker.py` (L14-L46)<br>`evals/metrics.py` (L38-L78)<br>`evals/report.py` (L267-L357)<br>`mock_ats/app.py` (L149-L159) | `run_task()`<br>`check_submission()`<br>`summarize()`<br>`render()`<br>`expected()` | 90 tasks in 3 tiers × 3 layout seeds × 6 configs (incl. naive + no-human baselines); Wilson 95% CIs, silent-error rate, autonomy, over-ask, held-out tier |
-| Deployment / Persistence | Docker Compose + SQLite (WAL) + LangGraph SQLite checkpoints on a volume | `Dockerfile` (L2-L16)<br>`docker-compose.yml` (L2-L37)<br>`src/applyguard/graph/builder.py` (L252-L272)<br>`src/applyguard/memory/db.py` (L263-L270) | —<br>—<br>`_run()`<br>`recover_after_restart()` | pending approvals, answer bank and audit log survive container restart; in-flight runs quarantined on startup |
+| Evaluation Harness | Custom task-success harness + ablations | `evals/harness.py` (L65-L145)<br>`evals/checker.py` (L14-L46)<br>`evals/metrics.py` (L38-L78)<br>`evals/report.py` (L323-L474)<br>`mock_ats/app.py` (L149-L159) | `run_task()`<br>`check_submission()`<br>`summarize()`<br>`_cfg()`<br>`expected()` | 90 tasks in 3 tiers × 3 layout seeds × 6 configs (incl. naive + no-human baselines); Wilson 95% CIs, silent-error rate, autonomy, over-ask, held-out tier |
+| Deployment / Persistence | Docker Compose + SQLite (WAL) + LangGraph SQLite checkpoints on a volume | `Dockerfile` (L2-L16)<br>`docker-compose.yml` (L2-L37)<br>`src/applyguard/graph/builder.py` (L253-L273)<br>`src/applyguard/memory/db.py` (L263-L270) | —<br>—<br>`_run()`<br>`recover_after_restart()` | pending approvals, answer bank and audit log survive container restart; in-flight runs quarantined on startup |
 
 Adversarial traces: `evals/adversarial/adversarial_logs.json` · Results: `evals/results/latest.json` · Report: `docs/EVAL_REPORT.md`
 <!-- CAPMAP:STOP -->

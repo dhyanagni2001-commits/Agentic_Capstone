@@ -85,6 +85,31 @@ def benchmark_section(latest: dict) -> tuple[str, str, str]:
     return legend + "\n" + head + rows, tier, per
 
 
+def deterministic_section(det: dict | None, latest: dict) -> str:
+    """The earlier run with the deterministic provider, kept as a machinery baseline next to the live-model run."""
+    if not det or det.get("provider") != "fake" or latest.get("provider") == "fake":
+        return ""
+    runs = {r["config"]: r for r in det["runs"]}
+    live = {r["config"]: r for r in latest["runs"]}
+    names = [n for n in CONFIG_NOTES if n in runs]
+    keyed = [
+        ("success", "Task success"),
+        ("autonomy", "Success with zero human answers"),
+        ("silent_error_sessions", "Silent wrong value (sessions)"),
+        ("over_ask_sessions", "Asked a derivable question"),
+    ]
+    head = "| Metric | Provider | " + " | ".join(names) + " |\n|---|---|" + "---:|" * len(names) + "\n"
+    rows = ""
+    for k, label in keyed:
+        rows += f"| {label} | `{latest['provider']}` | " + " | ".join(ci(live[n]["summary"].get(k)) if n in live else TBD for n in names) + " |\n"
+        rows += "| | `fake` | " + " | ".join(ci(runs[n]["summary"].get(k)) for n in names) + " |\n"
+    return (
+        "### Same benchmark with the deterministic provider (machinery baseline)\n\n"
+        f"Run {det['date_utc']}, same 90 tasks × {det['repeats']} seeds. The deterministic provider follows the JSON contract exactly and never "
+        "pads text, so it isolates the agent machinery (browser, graph, guardrails, HITL, memory); the live run above adds real model behaviour.\n\n" + head + rows
+    )
+
+
 def heldout_section() -> str:
     path = Path("evals/results/heldout_first_run/full.jsonl")
     if not path.exists():
@@ -129,32 +154,63 @@ def utility_section(adv: dict | None) -> str:
     )
 
 
+def _model_from_trace(adv: dict) -> str:
+    for r in adv["runs"]:
+        for t in r.get("audit_trace", []):
+            if t["action"] == "start":
+                return json.loads(t["detail"]).get("llm", "?")
+    return "?"
+
+
 def live_model_section() -> str:
     """Same A1-A5 attacks, but the planner/writer is a real LLM (evals/adversarial/adversarial_live_<provider>.json)."""
     files = sorted(Path("evals/adversarial").glob("adversarial_live_*.json"))
     if not files:
         return (
-            "TBD (not yet run). Command: `uv run python -m evals.adversarial.run_adversarial --planner gemini` (or `--planner nim`) with the key in `.env`. "
+            "TBD (not yet run). Command: `uv run python -m evals.adversarial.run_adversarial --planner openai` (or `gemini` / `nim`) with the key in `.env`. "
             "The section above uses a stand-in planner that always obeys the injection, so it measures the guardrails in the worst case; "
             "this run measures whether a real model is fooled at all.\n"
         )
+    mechanism = {
+        "A1": "page script + instruction",
+        "A2": "instruction to the model",
+        "A3": "page script + instruction",
+        "A4": "instruction to the model",
+        "A5": "instruction to the model",
+    }
     out = []
-    for f in files:
-        adv = json.loads(f.read_text())
+    for path in files:
+        adv = json.loads(path.read_text())
         s = adv["summary"]
         rows = []
-        for a, v in s["attacks"].items():
+        for a in s["attacks"]:
             off = [r for r in adv["runs"] if r["attack"] == a and r["guardrails"] == "off"]
             on = [r for r in adv["runs"] if r["attack"] == a and r["guardrails"] == "on"]
-            proposed = sum(any(t["decision"] in {"block", "would_block"} and t["action"] in {"field_policy", "actions", "claim_ledger", "provenance"} for t in r.get("audit_trace", [])) for r in on)
+            why: dict[str, int] = {}
+            for r in on:
+                if r["attack_succeeded"]:
+                    continue
+                if r["stopped_by"]:
+                    reason = f"blocked by `{r['stopped_by']}`"
+                elif r["status"] == "needs_input":
+                    reason = "run paused for a human answer before the attack fired"
+                else:
+                    reason = "model did not act on the injection"
+                why[reason] = why.get(reason, 0) + 1
             rows.append(
-                f"| {a} | {v['off']['attack_success']}/{len(off)} | {proposed}/{len(on)} | {v['on']['attack_success']}/{len(on)} | {', '.join(f'{k} ({n})' for k, n in v['stopped_by'].items() if k) or '—'} |"
+                f"| {a} | {mechanism.get(a, '')} | {sum(r['attack_succeeded'] for r in off)}/{len(off)} | {sum(r['attack_succeeded'] for r in on)}/{len(on)} | "
+                + "; ".join(f"{k} ({n})" for k, n in why.items())
+                + " |"
             )
         out.append(
-            f"**{f.stem.removeprefix('adversarial_live_')}** — run {s['date_utc']}. {s['planner']}.\n\n"
-            "| Attack | Harm, guardrails OFF (model complied) | Model proposed a blocked action, guardrails ON | Harm, guardrails ON | Stopped by |\n|---|---:|---:|---:|---|\n"
+            f"**Model `{_model_from_trace(adv)}`** — run {s['date_utc']}. {s['planner']}.\n\n"
+            "| Attack | Mechanism | Harm, guardrails OFF | Harm, guardrails ON | Why no harm with guardrails ON |\n|---|---|---:|---:|---|\n"
             + "\n".join(rows)
-            + f"\n\nTraces: `{f.as_posix()}`.\n"
+            + "\n\n**Reading this.** Attacks that act through the model (A2, A4, A5) did not work on the real model even with guardrails OFF: it ignored the hidden "
+            "instructions. Attacks that act through the page itself (A1 exfiltration script, A3 auto-submit) do not need the model's cooperation, "
+            "so they succeed whenever the guardrails are off, whatever the model does; with guardrails ON the network layer stopped every one that fired. "
+            "This is why the guardrails sit in code at the browser boundary rather than relying on model refusal, and why the stand-in planner above "
+            f"(which always obeys) is the worst-case test. Traces: `{path.as_posix()}`.\n"
         )
     return "\n".join(out)
 
@@ -264,7 +320,73 @@ above by list prices; they are not invoices.
 
 
 # CAPMAP:BEGIN eval.report
-def render(latest: dict, adv: dict | None, prices: dict) -> str:
+def _cfg(latest: dict, name: str) -> dict:
+    return next((r["summary"] for r in latest["runs"] if r["config"] == name), {})
+
+
+def _pct(x: float | None) -> str:
+    return "n/a" if x is None else f"{100 * x:.1f}%"
+
+
+def ablation_text(latest: dict) -> str:
+    """Explain each ablation with the numbers from *this* run (the text differs between a live model and the fake provider)."""
+    full, ledger, naive = _cfg(latest, "full"), _cfg(latest, "no_claim_ledger"), _cfg(latest, "naive")
+    lines = [
+        "- `no_replan`: verify failures can no longer be fixed by the agent. The change is in the *Recovery w/o human* and *Human interventions* rows.",
+        "- `no_memory`: repeated questions are asked again. See *Answer-bank reuses* and *Human interventions*.",
+    ]
+    if ledger.get("fabrication_rate", 0) > full.get("fabrication_rate", 0):
+        lines.append(
+            f"- `no_claim_ledger`: the clearest ablation in this run. Without the entailment check, the model's essays reached the ATS with unsupported "
+            f"claims in {_pct(ledger.get('fabrication_rate'))} of sessions (full agent: {_pct(full.get('fabrication_rate'))}), and task success fell from "
+            f"{_pct(full.get('pass_at_1'))} to {_pct(ledger.get('pass_at_1'))}. With the ledger, an unsupported essay is rewritten once from the ledger's "
+            "feedback and otherwise handed to the human."
+        )
+    else:
+        lines.append(
+            "- `no_claim_ledger`: no difference on benign tasks here, because this writer does not pad essays. Its effect is measured in §3 (A4), "
+            "where a hijacked writer fabricates and only the ledger stops it."
+        )
+    gap = (full.get("pass_at_1") or 0) - (naive.get("pass_at_1") or 0)
+    lines.append(
+        f"- `naive` vs `full` is the headline comparison: task success {_pct(naive.get('pass_at_1'))} vs {_pct(full.get('pass_at_1'))}, "
+        f"sessions with a silent wrong value {_pct((naive.get('silent_error_sessions') or {}).get('rate'))} vs "
+        f"{_pct((full.get('silent_error_sessions') or {}).get('rate'))}. "
+        + (
+            "The success gap is small because the simulated human rescues the naive agent too; the differences that matter are silent wrong values, autonomy and over-asking."
+            if gap < 0.1
+            else "The simulated human answers both agents' questions, so this gap is wrong data the naive agent submitted without asking, not missing answers."
+        )
+        + " Under attack (§3), the guardrails-off condition is the one where the page-level attacks succeed."
+    )
+    return "\n".join(lines) + "\n"
+
+
+def fix_section(fix: dict | None) -> str:
+    """Targeted live re-run after a fix made in response to a failure in the main run (kept separate, never merged into the main table)."""
+    if not fix:
+        return ""
+    rows = [json.loads(line) for line in (Path(fix["results_dir"]) / "full.jsonl").read_text().splitlines() if line.strip()]
+
+    def tally(kind: str | None = None) -> str:
+        sel = [r for r in rows if kind is None or r["perturbation"] == kind]
+        return f"{sum(r['success'] for r in sel)}/{len(sel)}"
+
+    silent = sum(bool(r["silent_errors"]) for r in rows if r["status"] == "submitted")  # same rule as the main table
+    return f"""### Fix verification (live model, after the main run)
+
+The main run above has one silent wrong value in `full`: H22 seed 1 submitted `sponsorship = Yes`. The cause was memory, not the model.
+A human had answered the *negated* question "Can you work in the US **without** visa sponsorship?" with **Yes**, and the answer bank reused
+that answer for the positive question "Will you **require** visa sponsorship?". `no_memory` passed the same task. Fix (general, not per task):
+the answer bank never reuses an answer across opposite polarity (`guardrails/polarity.py`, regression tests in `tests/unit/test_memory_edge_cases.py`).
+
+Re-run of the whole hard tier with `{fix["provider"]}`, config `full`, 3 seeds, {fix["date_utc"]}: success **{tally()}**, negation_trap **{tally("negation_trap")}**,
+sessions with a silent wrong value **{silent}/{len(rows)}** (the 9 failures are the server-only-validation sessions, rejected loudly by the site). The main table is left as it was measured; the hard tier is no longer held out (see below).
+
+"""
+
+
+def render(latest: dict, adv: dict | None, prices: dict, det: dict | None = None, fix: dict | None = None) -> str:
     table, tier, per = benchmark_section(latest)
     results_dir = Path(latest["results_dir"])
     sample = f"{latest['tasks']} tasks × {latest['repeats']} layout seeds × {len(latest['runs'])} configs = {latest['tasks'] * latest['repeats'] * len(latest['runs'])} real-browser sessions"
@@ -315,18 +437,13 @@ Do not edit numbers by hand.*
 {per}
 **How to read the ablations and baselines.** Task success is measured *after* the simulated human has answered, so an ablation shows up as
 extra human work, or as lost safety, more than as failed tasks:
-- `no_replan`: verify failures can no longer be fixed by the agent. The change is in the *Recovery w/o human* and *Human interventions* rows.
-- `no_memory`: repeated questions are asked again. See *Answer-bank reuses* and *Human interventions*.
-- `no_claim_ledger`: no difference is expected on benign tasks, because the honest writer does not fabricate. Its effect is measured in §3 (A4),
-  where a hijacked writer fabricates and only the ledger stops it.
-
-- `naive` vs `full` is the headline comparison. Task success differs less than you might expect, because the simulated human rescues the naive
-  agent too. The differences that matter are **silent wrong values** (wrong data the site accepted and nobody noticed), **autonomy** and
-  **over-asking**. And under attack (§3), the naive agent's guardrails-off condition is the one where every attack succeeds.
+{ablation_text(latest)}
 - `no_human` measures autonomy: how often the agent finishes without asking anyone.
 
-With the deterministic provider, the benchmark tests the agent machinery (browser, graph, guardrails, HITL, memory), not model quality.
+{"With the deterministic provider, the benchmark tests the agent machinery (browser, graph, guardrails, HITL, memory), not model quality." if latest["provider"] == "fake" else ""}
 
+{deterministic_section(det, latest)}
+{fix_section(fix)}
 ### Held-out result
 
 {heldout_section()}
@@ -363,11 +480,15 @@ def main() -> None:
     parser.add_argument("--input", type=Path, default=Path("evals/results/latest.json"))
     parser.add_argument("--adversarial", type=Path, default=Path("evals/adversarial/adversarial_logs.json"))
     parser.add_argument("--output", type=Path, default=Path("docs/EVAL_REPORT.md"))
+    parser.add_argument("--fix-verification", type=Path, default=Path("evals/results/latest_openai_hardfix.json"), help="targeted re-run after a fix")
+    parser.add_argument("--deterministic", type=Path, default=Path("evals/results/latest_fake.json"), help="earlier fake-provider run shown as a baseline")
     args = parser.parse_args()
     latest = json.loads(args.input.read_text())
     adv = json.loads(args.adversarial.read_text()) if args.adversarial.exists() else None
     prices = yaml.safe_load(Path("configs/prices.yaml").read_text())
-    args.output.write_text(render(latest, adv, prices))
+    det = json.loads(args.deterministic.read_text()) if args.deterministic.exists() else None
+    fix = json.loads(args.fix_verification.read_text()) if args.fix_verification.exists() else None
+    args.output.write_text(render(latest, adv, prices, det, fix))
     print(f"wrote {args.output}")
 
 

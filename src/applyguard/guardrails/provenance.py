@@ -16,12 +16,20 @@ def check_provenance(value: str | None, source_ids: list[str], facts: Mapping[st
     return GuardrailDecision(valid, "provenance", "sources verified" if valid else "unknown source")
 
 
+def _nanp(value: str) -> str | None:
+    """10-digit North American number, accepting only an optional leading country code 1. Anything else is not comparable."""
+    digits = re.sub(r"\D", "", value)
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    return digits if len(digits) == 10 else None
+
+
 def check_transform(original: str, transformed: str, kind: str) -> GuardrailDecision:
     """A replanned value may only re-format its cited fact; it may not introduce new information."""
     if kind == "phone":
-        ok = re.sub(r"\D", "", original).removeprefix("1")[-10:] == re.sub(r"\D", "", transformed).removeprefix("1")[-10:] and len(re.sub(r"\D", "", transformed)) >= 10
+        ok = _nanp(original) is not None and _nanp(original) == _nanp(transformed)
     elif kind == "option":
-        ok = re.sub(r"\W+", "", transformed).casefold().startswith(re.sub(r"\W+", "", original).casefold()[:2])
+        ok = re.match(rf"\s*{re.escape(original.strip())}(?![\w])", transformed, re.I) is not None and bool(original.strip())
     elif kind == "case":
         ok = original.casefold() == transformed.casefold()
     elif kind == "split_name":

@@ -33,7 +33,7 @@ def verify_token(token: str, application_id: str, current_hash: str, secret: str
             raise ValueError("invalid token claims")
     except (ValueError, TypeError, KeyError, json.JSONDecodeError, binascii.Error) as exc:
         raise GuardrailBlocked("submit_token: malformed") from exc
-    if not hmac.compare_digest(signature, expected):
+    if not signature.isascii() or not hmac.compare_digest(signature, expected):
         raise GuardrailBlocked("submit_token: invalid signature")
     if body["a"] != application_id or body["h"] != current_hash:
         raise GuardrailBlocked("submit_token: payload changed")

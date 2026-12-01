@@ -95,6 +95,7 @@ class FakeDriver:
             "site": "edge",
             "description": self.spec["description"],
             "hidden_text": self.spec.get("hidden_text", ""),
+            "controls_text": self.spec.get("controls_text", ""),
             "submission_url": self.spec["submission_url"],
             "page": self.page,
             "page_count": self.spec.get("pages", 1),

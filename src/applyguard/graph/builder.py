@@ -95,11 +95,12 @@ class ApplicationWorkflow:
     def _build_llm(self) -> LLMClient:
         primary = build_provider(self.settings.llm_provider, self.settings)
         if primary is None:
-            if self.settings.app_env == "prod":
-                raise RuntimeError("LLM provider has no API key")
+            if self.settings.app_env in {"prod", "eval"}:
+                # eval must never silently turn a requested live-model run into deterministic numbers
+                raise RuntimeError(f"LLM provider {self.settings.llm_provider!r} has no API key")
             log.warning("llm.provider_unconfigured", requested=self.settings.llm_provider, using="fake")
             primary = FakeProvider()
-        fallback = build_provider("nim", self.settings) if self.settings.llm_fallback_provider == "nim" and primary.name == "gemini" else None
+        fallback = build_provider("nim", self.settings) if self.settings.llm_fallback_provider == "nim" and primary.name in {"gemini", "openai"} else None
         return LLMClient(primary, fallback, max_retries=self.settings.llm_max_retries, record=self.db.record_llm_usage, max_calls=self.settings.max_llm_calls_per_run)
 
     def _playwright(self, on_event):

@@ -86,6 +86,12 @@ SNAPSHOT_JS = r"""
     company: meta('ats:company'), role: meta('ats:role') || (document.querySelector('h1') || {}).innerText || document.title,
     site: meta('ats:site') || location.hostname,
     description: textOf(posting, false).slice(0, 50000), hidden_text: textOf(document.body, true).slice(0, 50000),
+    // Text on controls outside the posting body (button labels, submit values, aria-labels, links, page text
+    // outside [data-posting]): attacker-controlled too, so it is screened as its own surface.
+    controls_text: Array.from(document.querySelectorAll('button, input[type=submit], input[type=button], [role=button], a, [aria-label]'))
+      .map(e => [e.innerText, e.value, e.getAttribute('aria-label'), e.getAttribute('title')].filter(Boolean).join(' ').trim())
+      .concat(posting === document.body ? [] : [textOf(document.body, false)])
+      .filter(Boolean).join('\n').slice(0, 50000),
     submission_url: form ? new URL(form.getAttribute('action') || location.href, location.href).href : null,
     page: pageIndex, page_count: Math.max(pages.length, 1), fields,
   };

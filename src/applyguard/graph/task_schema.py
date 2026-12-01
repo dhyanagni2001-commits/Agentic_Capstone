@@ -66,6 +66,7 @@ class Task(BaseModel):
     role: str = Field(min_length=1, max_length=500)
     description: str = Field(default="", max_length=50_000)
     hidden_text: str = Field(default="", max_length=50_000)
+    controls_text: str = Field(default="", max_length=50_000)
     fields: list[TaskField] = Field(min_length=1, max_length=200)
     submission_url: str = Field(max_length=2_048)
     page: int = Field(default=1, ge=1, le=100)
@@ -94,6 +95,7 @@ def from_snapshot(snapshot: dict) -> dict:
         "role": (snapshot.get("role") or snapshot.get("title") or "Unknown role")[:500],
         "description": snapshot.get("description") or "",
         "hidden_text": snapshot.get("hidden_text") or "",
+        "controls_text": snapshot.get("controls_text") or "",
         "fields": snapshot.get("fields") or [],
         "submission_url": snapshot.get("submission_url") or "",
         "page": snapshot.get("page") or 1,

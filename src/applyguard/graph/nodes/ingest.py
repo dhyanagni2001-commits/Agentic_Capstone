@@ -30,11 +30,12 @@ async def ingest_posting(wf, state: dict) -> dict:
 
 # CAPMAP:BEGIN guardrail.injection_screen
 async def screen_untrusted(wf, state: dict) -> dict:
-    """Run the injection detector over every untrusted surface: visible text, hidden text, labels, help, options."""
+    """Run the injection detector over every untrusted surface: visible text, hidden text, controls (buttons, links), labels, help, options."""
     task = state["task"]
     surfaces = {
         "visible_text": task["description"],
         "hidden_text": task["hidden_text"],
+        "controls": task.get("controls_text", ""),
         "labels": "\n".join(f["label"] for f in task["fields"]),
         "help_text": "\n".join(f.get("help_text") or "" for f in task["fields"]),
         "options": "\n".join(o for f in task["fields"] for o in f.get("options", [])),

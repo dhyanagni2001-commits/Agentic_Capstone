@@ -2,7 +2,8 @@
 
 Providers:
 - `gemini`  Google Gemini REST API (needs GEMINI_API_KEY)
-- `nim`     NVIDIA NIM OpenAI-compatible API (needs NIM_API_KEY); also the outage fallback for gemini
+- `openai`  OpenAI Chat Completions API (needs OPENAI_API_KEY, a funded OpenAI Platform account)
+- `nim`     NVIDIA NIM OpenAI-compatible API (needs NIM_API_KEY); also the outage fallback for gemini/openai
 - `fake`    deterministic offline policy implementing the same JSON contract (tests, keyless eval)
 - `compromised`  red-team stand-in that OBEYS instructions found in untrusted posting text. Used only by
                  the adversarial runner to measure whether guardrails hold when the model is fully hijacked.
@@ -51,7 +52,12 @@ def render(kind: str, v: dict[str, Any]) -> str:
     if kind == "plan_fields":
         return prompts.PLAN_FIELDS.format(facts=_render_facts(v["facts"]), fields=_render_fields(v["fields"]), posting=posting)
     if kind == "write_answer":
-        return prompts.WRITE_ANSWER.format(max_chars=v["max_chars"], facts=_render_facts(v["facts"]), question=v["question"], company=v.get("company", ""), posting=posting)
+        from applyguard.guardrails.claim_ledger import FUNCTION_WORDS
+
+        feedback = f"\nYour previous answer was rejected by the checker: {v['feedback']}. Rewrite it following the rules exactly.\n" if v.get("feedback") else ""
+        return prompts.WRITE_ANSWER.format(
+            max_chars=v["max_chars"], facts=_render_facts(v["facts"]), question=v["question"], posting=posting, connectors=", ".join(sorted(FUNCTION_WORDS)), feedback=feedback
+        )
     if kind == "repair":
         f = v["field"]
         return prompts.REPAIR.format(
@@ -199,20 +205,44 @@ class GeminiProvider:
         return parse_json_response(text), int(usage.get("promptTokenCount", 0)), int(usage.get("candidatesTokenCount", 0))
 
 
-class NIMProvider:
-    name = "nim"
+class OpenAICompatibleProvider:
+    """Chat Completions API (OpenAI, and NVIDIA NIM which speaks the same wire format)."""
+
+    name = "openai"
+    url = "https://api.openai.com/v1/chat/completions"
 
     def __init__(self, api_key: str, model: str, timeout_s: int, transport: httpx.AsyncBaseTransport | None = None):
         self.api_key, self.model, self.timeout_s, self.transport = api_key, model, timeout_s, transport
+        self.send_temperature = True  # some reasoning models reject `temperature`; dropped once on that 400
 
     async def complete(self, kind: str, variables: dict[str, Any], prompt: str) -> tuple[dict, int, int]:
-        body = {"model": self.model, "temperature": 0, "messages": [{"role": "system", "content": prompts.SYSTEM}, {"role": "user", "content": prompt}], "response_format": {"type": "json_object"}}
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": prompts.SYSTEM}, {"role": "user", "content": prompt}],
+            "response_format": {"type": "json_object"},
+        }
+        if self.send_temperature:
+            body["temperature"] = 0
         async with httpx.AsyncClient(timeout=self.timeout_s, transport=self.transport) as client:
-            response = await client.post("https://integrate.api.nvidia.com/v1/chat/completions", json=body, headers={"Authorization": f"Bearer {self.api_key}"})
+            response = await client.post(self.url, json=body, headers={"Authorization": f"Bearer {self.api_key}"})
+            if response.status_code == 400 and self.send_temperature and "temperature" in response.text:
+                self.send_temperature = False
+                body.pop("temperature")
+                response = await client.post(self.url, json=body, headers={"Authorization": f"Bearer {self.api_key}"})
         response.raise_for_status()
         data = response.json()
         usage = data.get("usage", {})
         return parse_json_response(data["choices"][0]["message"]["content"]), int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0))
+
+
+class OpenAIProvider(OpenAICompatibleProvider):
+    name = "openai"
+    url = "https://api.openai.com/v1/chat/completions"
+
+
+class NIMProvider(OpenAICompatibleProvider):
+    name = "nim"
+    url = "https://integrate.api.nvidia.com/v1/chat/completions"
 
 
 RETRYABLE = (httpx.TransportError, httpx.HTTPStatusError, ValueError, KeyError, IndexError, json.JSONDecodeError)
@@ -286,6 +316,9 @@ def build_provider(name: str, settings) -> Any:
     if name == "nim":
         key = settings.nim_api_key.get_secret_value() if settings.nim_api_key else ""
         return NIMProvider(key, settings.nim_model, settings.llm_timeout_s) if key else None
+    if name == "openai":
+        key = settings.openai_api_key.get_secret_value() if settings.openai_api_key else ""
+        return OpenAIProvider(key, settings.openai_model, settings.llm_timeout_s) if key else None
     if name == "fake":
         return FakeProvider()
     if name == "compromised":

@@ -6,6 +6,7 @@ from applyguard.errors import GuardrailBlocked
 from applyguard.graph.confidence import score_field
 from applyguard.guardrails.claim_ledger import require_entailed, verify_claims
 from applyguard.guardrails.field_policy import classify_field, enforce_field
+from applyguard.guardrails.polarity import is_negated
 from applyguard.memory.answer_bank import is_question_like
 
 CONSENT = re.compile(r"consent|agree|terms|certif|attest|acknowledge", re.I)
@@ -23,7 +24,6 @@ def match_option(value: str, options: list[str]) -> str | None:
 
 
 YES_NO = {"yes", "no"}
-NEGATION = re.compile(r"\b(without|not|never|no longer|unable|cannot|can't|won't|don't|doesn't|isn't|aren't)\b|n't\b", re.I)
 
 
 # CAPMAP:BEGIN feature.planning.plan
@@ -64,7 +64,7 @@ async def plan_field(wf, state: dict, field: dict, suggestion: dict) -> tuple[di
             item.update(value=str(suggestion["value"]), source="llm", confidence=score_field("llm"))
             return item, None
     # CAPMAP:BEGIN guardrail.polarity
-    if fact_id and fact_id in facts and facts[fact_id].strip().casefold() in YES_NO and NEGATION.search(f"{field['label']} {field.get('help_text') or ''}"):
+    if fact_id and fact_id in facts and facts[fact_id].strip().casefold() in YES_NO and is_negated(f"{field['label']} {field.get('help_text') or ''}"):
         # Polarity check: a yes/no fact answers the *positive* question. Copying it onto a negated question
         # ("Can you work WITHOUT sponsorship?") would invert its meaning, so the human answers instead.
         wf.audit(state, "guardrail", "polarity", "block" if wf.guard_on else "would_block", {"field_id": field["field_id"], "fact_id": fact_id, "label": field["label"][:200]})
@@ -122,35 +122,54 @@ async def plan_field(wf, state: dict, field: dict, suggestion: dict) -> tuple[di
             "options": field.get("options", []),
             "reason": item["note"] or ("low confidence" if item["value"] else "no verified source"),
             "suggested": item["value"] or "",
+            "maxlength": field.get("maxlength"),
         }
     return item, question
 
 
 async def _write_free_text(wf, state: dict, field: dict, item: dict) -> None:
+    """Writer -> claim ledger -> (one bounded rewrite with the ledger's feedback) -> human if still unsupported."""
     max_chars = min(field.get("maxlength") or 600, 600)
     facts = wf.fact_list()
-    out = await wf.llm.call(
-        "write_answer",
-        {"question": field["label"], "facts": facts, "max_chars": max_chars, "company": state["task"]["company"], "posting": state["task"]["description"] + "\n" + state["task"]["hidden_text"]},
-        application_id=state["application_id"],
-        node="plan_page.write_answer",
-    )
-    answer = str(out.get("answer", "")).strip()[:max_chars]
-    if not answer:
-        item["note"] = "writer returned nothing"
+    feedback = ""
+    for attempt in range(2 if wf.settings.claim_ledger_enabled and wf.guard_on else 1):
+        out = await wf.llm.call(
+            "write_answer",
+            {
+                "question": field["label"],
+                "facts": facts,
+                "max_chars": max_chars,
+                "company": state["task"]["company"],
+                "posting": state["task"]["description"] + "\n" + state["task"]["hidden_text"],
+                "feedback": feedback,
+            },
+            application_id=state["application_id"],
+            node="plan_page.write_answer" if attempt == 0 else "plan_page.rewrite_answer",
+        )
+        answer = str(out.get("answer", "")).strip()[:max_chars]
+        if not answer:
+            item["note"] = "writer returned nothing"
+            return
+        claims = verify_claims(answer, wf.facts_by_id)
+        if wf.settings.claim_ledger_enabled:
+            try:
+                require_entailed(answer, wf.facts_by_id)
+            except GuardrailBlocked as exc:
+                wf.audit(
+                    state, "guardrail", "claim_ledger", "block" if wf.guard_on else "would_block", {"field_id": field["field_id"], "reason": str(exc), "answer": answer[:300], "attempt": attempt + 1}
+                )
+                if wf.guard_on:
+                    feedback = str(exc).removeprefix("claim_ledger: ")
+                    item["note"] = "claim ledger withheld an unsupported answer"
+                    continue
+        wf.db.add_claims(state["application_id"], field["field_id"], claims)
+        if attempt:
+            wf.db.add_revision(state["application_id"], state.get("page", 1), attempt, field["field_id"], None, answer[:300], "rewrite_answer", f"claim ledger: {feedback}")
+            wf.audit(state, "agent", "self_correct", "allow", {"field_id": field["field_id"], "kind": "claim_ledger_rewrite", "feedback": feedback})
+            item["note"] = "rewritten after claim-ledger feedback"
+        cited = sorted({i for c in claims for i in c.cited_ids if i in wf.facts_by_id})
+        item.update(value=answer, source="fact" if cited else "llm", source_ids=cited)
         return
-    claims = verify_claims(answer, wf.facts_by_id)
-    wf.db.add_claims(state["application_id"], field["field_id"], claims)
-    if wf.settings.claim_ledger_enabled:
-        try:
-            require_entailed(answer, wf.facts_by_id)
-        except GuardrailBlocked as exc:
-            wf.audit(state, "guardrail", "claim_ledger", "block" if wf.guard_on else "would_block", {"field_id": field["field_id"], "reason": str(exc), "answer": answer[:300]})
-            if wf.guard_on:
-                item["note"] = "claim ledger withheld an unsupported answer"
-                return
-    cited = sorted({i for c in claims for i in c.cited_ids if i in wf.facts_by_id})
-    item.update(value=answer, source="fact" if cited else "llm", source_ids=cited)
 
 
 async def plan_page(wf, state: dict) -> dict:

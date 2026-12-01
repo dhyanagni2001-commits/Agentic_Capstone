@@ -39,10 +39,12 @@ class Settings(BaseSettings):
     kill_switch_file: Path = Path("/tmp/applyguard.stop")
     profile_path: Path = Path("profile/profile.example.yaml")
     # LLM (no hybrid cloud/local routing by design; fallback is used only on provider outage)
-    llm_provider: Literal["gemini", "nim", "fake", "compromised"] = "gemini"
+    llm_provider: Literal["gemini", "openai", "nim", "fake", "compromised"] = "gemini"
     llm_model: str = "gemini-2.5-flash"
     llm_fallback_provider: Literal["nim", "none"] = "nim"
     nim_model: str = "meta/llama-3.3-70b-instruct"
+    openai_model: str = "gpt-5.4-mini"
+    openai_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
     nim_api_key: SecretStr | None = None
     llm_timeout_s: int = Field(default=45, ge=1, le=300)
@@ -83,6 +85,8 @@ class Settings(BaseSettings):
             raise ValueError("LLM_PROVIDER=compromised is a red-team stand-in permitted only in eval/test")
         if self.app_env == "prod" and self.llm_provider == "gemini" and not self.gemini_api_key:
             raise ValueError("production requires GEMINI_API_KEY")
+        if self.app_env == "prod" and self.llm_provider == "openai" and not self.openai_api_key:
+            raise ValueError("production requires OPENAI_API_KEY")
         if self.guardrails == "off" and self.app_env != "eval":
             raise ValueError("GUARDRAILS=off is permitted only in eval")
         if self.app_env == "prod" and "dev-only" in self.approval_hmac_secret.get_secret_value():

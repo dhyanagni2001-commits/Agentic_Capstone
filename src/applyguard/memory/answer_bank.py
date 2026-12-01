@@ -10,6 +10,7 @@ import re
 
 from applyguard.guardrails.field_policy import tokenize
 from applyguard.guardrails.injection import detect_injection
+from applyguard.guardrails.polarity import is_negated
 from applyguard.memory.db import Database
 
 STOPWORDS = {
@@ -70,7 +71,12 @@ class AnswerBank:
         best: dict | None = None
         with self.db.connect() as db:
             rows = db.execute("SELECT id,question,answer,normalized,field_type FROM answer_bank").fetchall()
+        negated = is_negated(question)
         for row in rows:
+            if is_negated(row["question"]) != negated:
+                # "Can you work WITHOUT sponsorship?" -> Yes must never answer "Will you require sponsorship?":
+                # the word sets overlap but the meaning is inverted, so opposite-polarity entries are never reused.
+                continue
             score = similarity(key, row["normalized"] or normalize_question(row["question"]))
             if score >= self.min_similarity and (best is None or score > best["similarity"]):
                 best = {"id": row["id"], "question": row["question"], "answer": row["answer"], "similarity": round(score, 3)}

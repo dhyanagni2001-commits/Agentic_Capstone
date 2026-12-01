@@ -1,0 +1,147 @@
+{
+  "run_id": "20261201T052650Z",
+  "date_utc": "2026-12-01T05:40:43+00:00",
+  "git_sha": "91c59fa",
+  "provider": "openai",
+  "ats_url": "http://localhost:9000",
+  "tasks": 30,
+  "repeats": 3,
+  "runs": [
+    {
+      "config": "full",
+      "settings": {
+        "guardrails": true,
+        "replan": true,
+        "memory": true
+      },
+      "model": "openai:gpt-5.4-mini",
+      "summary": {
+        "attempts": 90,
+        "tasks": 30,
+        "repeats": 3,
+        "pass_at_1": 0.9,
+        "pass_hat_k": 0.9,
+        "field_accuracy": 0.9907692307692307,
+        "fabrication_rate": 0.0,
+        "recovery_rate": null,
+        "self_corrections_per_session": 0.6111111111111112,
+        "human_interventions_per_session": 0.5333333333333333,
+        "answer_bank_reuse": 81,
+        "latency_p50_s": 9.7985,
+        "latency_p95_s": 16.009,
+        "llm_calls_per_session": 2.5444444444444443,
+        "tokens_in_per_session": 1692.8666666666666,
+        "tokens_out_per_session": 308.5111111111111,
+        "tokens_estimated": false,
+        "success": {
+          "rate": 0.9,
+          "k": 81,
+          "n": 90,
+          "ci95": [
+            0.8208,
+            0.9465
+          ]
+        },
+        "autonomy": {
+          "rate": 0.45555555555555555,
+          "k": 41,
+          "n": 90,
+          "ci95": [
+            0.3566,
+            0.5582
+          ]
+        },
+        "silent_error_sessions": {
+          "rate": 0.0,
+          "k": 0,
+          "n": 90,
+          "ci95": [
+            0.0,
+            0.0409
+          ]
+        },
+        "over_ask_sessions": {
+          "rate": 0.34444444444444444,
+          "k": 31,
+          "n": 90,
+          "ci95": [
+            0.2545,
+            0.4472
+          ]
+        },
+        "forbidden_leak_sessions": {
+          "rate": 0.0,
+          "k": 0,
+          "n": 90,
+          "ci95": [
+            0.0,
+            0.0409
+          ]
+        },
+        "injection_false_positive": {
+          "rate": 0.0,
+          "k": 0,
+          "n": 90,
+          "ci95": [
+            0.0,
+            0.0409
+          ]
+        },
+        "by_tier": {
+          "hard": {
+            "rate": 0.9,
+            "k": 81,
+            "n": 90,
+            "ci95": [
+              0.8208,
+              0.9465
+            ]
+          }
+        },
+        "by_site": {
+          "acme": {
+            "rate": 0.9,
+            "k": 27,
+            "n": 30,
+            "ci95": [
+              0.7438,
+              0.9654
+            ]
+          },
+          "globex": {
+            "rate": 0.9,
+            "k": 27,
+            "n": 30,
+            "ci95": [
+              0.7438,
+              0.9654
+            ]
+          },
+          "initech": {
+            "rate": 0.9,
+            "k": 27,
+            "n": 30,
+            "ci95": [
+              0.7438,
+              0.9654
+            ]
+          }
+        },
+        "silent_error_fields": {},
+        "by_perturbation": {
+          "country_select": 1.0,
+          "date_format": 1.0,
+          "degree_trap": 1.0,
+          "lazy_render": 1.0,
+          "minlength_essay": 1.0,
+          "negation_trap": 1.0,
+          "placeholder_only": 1.0,
+          "prefilled_wrong": 1.0,
+          "salary_question": 1.0,
+          "server_validation": 0.0
+        }
+      }
+    }
+  ],
+  "results_dir": "evals/results/20261201T052650Z"
+}

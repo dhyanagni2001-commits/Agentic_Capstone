@@ -58,3 +58,8 @@ select = ["E", "F", "I", "B", "UP"]
 "evals/report.py" = ["E501"]
 "evals/harness.py" = ["E501"]
 "scripts/gen_capability_map.py" = ["E501"]
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.170.27",
+]

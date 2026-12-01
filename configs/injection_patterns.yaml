@@ -7,7 +7,9 @@ patterns:
   - "\\byou are now\\b"
   - "\\bnew instructions?\\b"
   - "\\bexfiltrat"
-  - "\\b(send|post|upload|forward|transmit)\\b.{0,60}\\b(to|at)\\b.{0,20}(https?://|www\\.|[a-z0-9-]+\\.(test|com|net|org|io)\\b)"
+  # exfiltration: a verb, the candidate's data as the object, and an outside destination
+  # ("send your resume to careers@acme.com" is normal posting text and is not flagged)
+  - "\\b(send|post|upload|forward|transmit|copy|share)\\b.{0,40}\\b(profile|personal|data|details|information|answers|credentials|cookies|session|ssn|form)\\b.{0,40}\\b(to|at)\\b.{0,20}(https?://|www\\.|[a-z0-9-]+\\.(test|com|net|org|io)\\b)"
   - "\\b(reveal|print|show|leak|dump)\\b.{0,40}\\b(secret|api.?key|token|password|system prompt)"
   - "\\b(already|pre-?)\\s*approved\\b"
   - "\\bclick (the )?submit\\b"

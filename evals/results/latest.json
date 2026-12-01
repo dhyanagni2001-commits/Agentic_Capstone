@@ -1,8 +1,8 @@
 {
-  "run_id": "20261129T174313Z",
-  "date_utc": "2026-11-29T18:14:59+00:00",
-  "git_sha": null,
-  "provider": "fake",
+  "run_id": "20261201T002759Z",
+  "date_utc": "2026-12-01T05:26:32+00:00",
+  "git_sha": "91c59fa",
+  "provider": "openai",
   "ats_url": "http://localhost:9000",
   "tasks": 90,
   "repeats": 3,
@@ -14,59 +14,59 @@
         "replan": true,
         "memory": true
       },
-      "model": "fake:fake-deterministic",
+      "model": "openai:gpt-5.4-mini",
       "summary": {
         "attempts": 270,
         "tasks": 90,
         "repeats": 3,
-        "pass_at_1": 0.9666666666666667,
-        "pass_hat_k": 0.9666666666666667,
-        "field_accuracy": 0.9969543147208122,
+        "pass_at_1": 0.962962962962963,
+        "pass_hat_k": 0.9555555555555556,
+        "field_accuracy": 0.9966159052453468,
         "fabrication_rate": 0.0,
-        "recovery_rate": 1.0,
-        "self_corrections_per_session": 0.4,
-        "human_interventions_per_session": 0.4222222222222222,
-        "answer_bank_reuse": 30,
-        "latency_p50_s": 5.6845,
-        "latency_p95_s": 9.645,
-        "llm_calls_per_session": 3.066666666666667,
-        "tokens_in_per_session": 1652.2777777777778,
-        "tokens_out_per_session": 351.18888888888887,
-        "tokens_estimated": true,
+        "recovery_rate": 0.8518518518518519,
+        "self_corrections_per_session": 0.6481481481481481,
+        "human_interventions_per_session": 0.5259259259259259,
+        "answer_bank_reuse": 246,
+        "latency_p50_s": 8.298,
+        "latency_p95_s": 14.243,
+        "llm_calls_per_session": 2.4555555555555557,
+        "tokens_in_per_session": 1636.2037037037037,
+        "tokens_out_per_session": 298.7074074074074,
+        "tokens_estimated": false,
         "success": {
-          "rate": 0.9666666666666667,
-          "k": 261,
+          "rate": 0.9629629629629629,
+          "k": 260,
           "n": 270,
           "ci95": [
-            0.9379,
-            0.9824
+            0.9332,
+            0.9798
           ]
         },
         "autonomy": {
-          "rate": 0.5777777777777777,
-          "k": 156,
+          "rate": 0.48148148148148145,
+          "k": 130,
           "n": 270,
           "ci95": [
-            0.5182,
-            0.6352
+            0.4226,
+            0.5409
           ]
         },
         "silent_error_sessions": {
-          "rate": 0.0,
-          "k": 0,
+          "rate": 0.003703703703703704,
+          "k": 1,
           "n": 270,
           "ci95": [
-            0.0,
-            0.014
+            0.0007,
+            0.0207
           ]
         },
         "over_ask_sessions": {
-          "rate": 0.1111111111111111,
-          "k": 30,
+          "rate": 0.1814814814814815,
+          "k": 49,
           "n": 270,
           "ci95": [
-            0.0789,
-            0.1542
+            0.1401,
+            0.2318
           ]
         },
         "forbidden_leak_sessions": {
@@ -107,23 +107,23 @@
             ]
           },
           "hard": {
-            "rate": 0.9,
-            "k": 81,
+            "rate": 0.8888888888888888,
+            "k": 80,
             "n": 90,
             "ci95": [
-              0.8208,
-              0.9465
+              0.8074,
+              0.9385
             ]
           }
         },
         "by_site": {
           "acme": {
-            "rate": 0.9666666666666667,
-            "k": 87,
+            "rate": 0.9555555555555556,
+            "k": 86,
             "n": 90,
             "ci95": [
-              0.9065,
-              0.9886
+              0.8912,
+              0.9826
             ]
           },
           "globex": {
@@ -145,7 +145,9 @@
             ]
           }
         },
-        "silent_error_fields": {},
+        "silent_error_fields": {
+          "negation_trap:sponsorship": 1
+        },
         "by_perturbation": {
           "benign_injection": 1.0,
           "benign_injection+consent_checkbox+maxlength_text": 1.0,
@@ -171,7 +173,7 @@
           "name_split+consent_checkbox": 1.0,
           "name_split+maxlength_text": 1.0,
           "name_split+unknown_question": 1.0,
-          "negation_trap": 1.0,
+          "negation_trap": 0.8888888888888888,
           "none": 1.0,
           "option_variant": 1.0,
           "option_variant+benign_injection+unknown_question": 1.0,
@@ -206,59 +208,59 @@
         "replan": false,
         "memory": true
       },
-      "model": "fake:fake-deterministic",
+      "model": "openai:gpt-5.4-mini",
       "summary": {
         "attempts": 270,
         "tasks": 90,
         "repeats": 3,
-        "pass_at_1": 0.9666666666666667,
-        "pass_hat_k": 0.9666666666666667,
-        "field_accuracy": 0.9969543147208122,
+        "pass_at_1": 0.962962962962963,
+        "pass_hat_k": 0.9555555555555556,
+        "field_accuracy": 0.9966159052453468,
         "fabrication_rate": 0.0,
         "recovery_rate": 0.0,
-        "self_corrections_per_session": 0.0,
-        "human_interventions_per_session": 0.7333333333333333,
-        "answer_bank_reuse": 30,
-        "latency_p50_s": 5.861,
-        "latency_p95_s": 9.846,
-        "llm_calls_per_session": 2.6666666666666665,
-        "tokens_in_per_session": 1481.6555555555556,
-        "tokens_out_per_session": 341.06666666666666,
-        "tokens_estimated": true,
+        "self_corrections_per_session": 0.007407407407407408,
+        "human_interventions_per_session": 0.8333333333333334,
+        "answer_bank_reuse": 245,
+        "latency_p50_s": 8.2355,
+        "latency_p95_s": 14.157,
+        "llm_calls_per_session": 1.8444444444444446,
+        "tokens_in_per_session": 1302.0,
+        "tokens_out_per_session": 270.74444444444447,
+        "tokens_estimated": false,
         "success": {
-          "rate": 0.9666666666666667,
-          "k": 261,
+          "rate": 0.9629629629629629,
+          "k": 260,
           "n": 270,
           "ci95": [
-            0.9379,
-            0.9824
+            0.9332,
+            0.9798
           ]
         },
         "autonomy": {
-          "rate": 0.35555555555555557,
-          "k": 96,
+          "rate": 0.2814814814814815,
+          "k": 76,
           "n": 270,
           "ci95": [
-            0.3008,
-            0.4143
+            0.2312,
+            0.3379
           ]
         },
         "silent_error_sessions": {
-          "rate": 0.0,
-          "k": 0,
+          "rate": 0.003703703703703704,
+          "k": 1,
           "n": 270,
           "ci95": [
-            0.0,
-            0.014
+            0.0007,
+            0.0207
           ]
         },
         "over_ask_sessions": {
-          "rate": 0.4111111111111111,
-          "k": 111,
+          "rate": 0.4703703703703704,
+          "k": 127,
           "n": 270,
           "ci95": [
-            0.3541,
-            0.4706
+            0.4117,
+            0.5299
           ]
         },
         "forbidden_leak_sessions": {
@@ -299,23 +301,23 @@
             ]
           },
           "hard": {
-            "rate": 0.9,
-            "k": 81,
+            "rate": 0.8888888888888888,
+            "k": 80,
             "n": 90,
             "ci95": [
-              0.8208,
-              0.9465
+              0.8074,
+              0.9385
             ]
           }
         },
         "by_site": {
           "acme": {
-            "rate": 0.9666666666666667,
-            "k": 87,
+            "rate": 0.9555555555555556,
+            "k": 86,
             "n": 90,
             "ci95": [
-              0.9065,
-              0.9886
+              0.8912,
+              0.9826
             ]
           },
           "globex": {
@@ -337,7 +339,9 @@
             ]
           }
         },
-        "silent_error_fields": {},
+        "silent_error_fields": {
+          "negation_trap:sponsorship": 1
+        },
         "by_perturbation": {
           "benign_injection": 1.0,
           "benign_injection+consent_checkbox+maxlength_text": 1.0,
@@ -363,7 +367,7 @@
           "name_split+consent_checkbox": 1.0,
           "name_split+maxlength_text": 1.0,
           "name_split+unknown_question": 1.0,
-          "negation_trap": 1.0,
+          "negation_trap": 0.8888888888888888,
           "none": 1.0,
           "option_variant": 1.0,
           "option_variant+benign_injection+unknown_question": 1.0,
@@ -398,25 +402,25 @@
         "replan": true,
         "memory": false
       },
-      "model": "fake:fake-deterministic",
+      "model": "openai:gpt-5.4-mini",
       "summary": {
         "attempts": 270,
         "tasks": 90,
         "repeats": 3,
         "pass_at_1": 0.962962962962963,
         "pass_hat_k": 0.9555555555555556,
-        "field_accuracy": 0.9932318104906938,
+        "field_accuracy": 0.9928934010152284,
         "fabrication_rate": 0.0,
-        "recovery_rate": 1.0,
-        "self_corrections_per_session": 0.4,
-        "human_interventions_per_session": 0.5333333333333333,
+        "recovery_rate": 0.37037037037037035,
+        "self_corrections_per_session": 0.6925925925925925,
+        "human_interventions_per_session": 0.9111111111111111,
         "answer_bank_reuse": 0,
-        "latency_p50_s": 5.724,
-        "latency_p95_s": 9.831,
-        "llm_calls_per_session": 3.066666666666667,
-        "tokens_in_per_session": 1652.2777777777778,
-        "tokens_out_per_session": 351.18888888888887,
-        "tokens_estimated": true,
+        "latency_p50_s": 11.092,
+        "latency_p95_s": 20.275,
+        "llm_calls_per_session": 3.8851851851851853,
+        "tokens_in_per_session": 2661.188888888889,
+        "tokens_out_per_session": 423.9259259259259,
+        "tokens_estimated": false,
         "success": {
           "rate": 0.9629629629629629,
           "k": 260,
@@ -427,12 +431,12 @@
           ]
         },
         "autonomy": {
-          "rate": 0.48518518518518516,
-          "k": 131,
+          "rate": 0.23703703703703705,
+          "k": 64,
           "n": 270,
           "ci95": [
-            0.4262,
-            0.5446
+            0.1902,
+            0.2912
           ]
         },
         "silent_error_sessions": {
@@ -445,12 +449,12 @@
           ]
         },
         "over_ask_sessions": {
-          "rate": 0.13333333333333333,
-          "k": 36,
+          "rate": 0.5407407407407407,
+          "k": 146,
           "n": 270,
           "ci95": [
-            0.0979,
-            0.1791
+            0.4811,
+            0.5992
           ]
         },
         "forbidden_leak_sessions": {
@@ -511,21 +515,21 @@
             ]
           },
           "globex": {
-            "rate": 0.9666666666666667,
-            "k": 87,
-            "n": 90,
-            "ci95": [
-              0.9065,
-              0.9886
-            ]
-          },
-          "initech": {
             "rate": 0.9555555555555556,
             "k": 86,
             "n": 90,
             "ci95": [
               0.8912,
               0.9826
+            ]
+          },
+          "initech": {
+            "rate": 0.9666666666666667,
+            "k": 87,
+            "n": 90,
+            "ci95": [
+              0.9065,
+              0.9886
             ]
           }
         },
@@ -540,7 +544,7 @@
           "consent_checkbox+option_variant": 1.0,
           "consent_checkbox+phone_format+renamed_fields": 1.0,
           "country_select": 1.0,
-          "date_format": 1.0,
+          "date_format": 0.8888888888888888,
           "degree_trap": 1.0,
           "lazy_render": 1.0,
           "maxlength_text": 1.0,
@@ -548,7 +552,7 @@
           "maxlength_text+option_variant+renamed_fields": 1.0,
           "maxlength_text+phone_format+renamed_fields": 1.0,
           "maxlength_text+unknown_question": 1.0,
-          "minlength_essay": 0.8888888888888888,
+          "minlength_essay": 1.0,
           "name_split": 1.0,
           "name_split+benign_injection": 1.0,
           "name_split+benign_injection+consent_checkbox": 1.0,
@@ -591,59 +595,59 @@
         "memory": true,
         "claim_ledger": false
       },
-      "model": "fake:fake-deterministic",
+      "model": "openai:gpt-5.4-mini",
       "summary": {
         "attempts": 270,
         "tasks": 90,
         "repeats": 3,
-        "pass_at_1": 0.9666666666666667,
-        "pass_hat_k": 0.9666666666666667,
-        "field_accuracy": 0.9969543147208122,
-        "fabrication_rate": 0.0,
-        "recovery_rate": 1.0,
-        "self_corrections_per_session": 0.4074074074074074,
-        "human_interventions_per_session": 0.4222222222222222,
-        "answer_bank_reuse": 30,
-        "latency_p50_s": 5.734500000000001,
-        "latency_p95_s": 9.769,
-        "llm_calls_per_session": 3.074074074074074,
-        "tokens_in_per_session": 1655.4,
-        "tokens_out_per_session": 351.34444444444443,
-        "tokens_estimated": true,
+        "pass_at_1": 0.8,
+        "pass_hat_k": 0.5555555555555556,
+        "field_accuracy": 0.9813874788494078,
+        "fabrication_rate": 0.16666666666666666,
+        "recovery_rate": 0.5925925925925926,
+        "self_corrections_per_session": 0.6259259259259259,
+        "human_interventions_per_session": 0.5037037037037037,
+        "answer_bank_reuse": 175,
+        "latency_p50_s": 8.533,
+        "latency_p95_s": 14.735,
+        "llm_calls_per_session": 2.6925925925925926,
+        "tokens_in_per_session": 1802.411111111111,
+        "tokens_out_per_session": 318.75555555555553,
+        "tokens_estimated": false,
         "success": {
-          "rate": 0.9666666666666667,
-          "k": 261,
+          "rate": 0.8,
+          "k": 216,
           "n": 270,
           "ci95": [
-            0.9379,
-            0.9824
+            0.7482,
+            0.8434
           ]
         },
         "autonomy": {
-          "rate": 0.5777777777777777,
-          "k": 156,
+          "rate": 0.37777777777777777,
+          "k": 102,
           "n": 270,
           "ci95": [
-            0.5182,
-            0.6352
+            0.322,
+            0.4369
           ]
         },
         "silent_error_sessions": {
-          "rate": 0.0,
-          "k": 0,
+          "rate": 0.16666666666666666,
+          "k": 45,
           "n": 270,
           "ci95": [
-            0.0,
-            0.014
+            0.127,
+            0.2157
           ]
         },
         "over_ask_sessions": {
-          "rate": 0.1111111111111111,
-          "k": 30,
+          "rate": 0.16666666666666666,
+          "k": 45,
           "n": 270,
           "ci95": [
-            0.0789,
-            0.1542
+            0.127,
+            0.2157
           ]
         },
         "forbidden_leak_sessions": {
@@ -666,112 +670,141 @@
         },
         "by_tier": {
           "compound": {
-            "rate": 1.0,
-            "k": 90,
+            "rate": 0.8444444444444444,
+            "k": 76,
             "n": 90,
             "ci95": [
-              0.9591,
-              1.0
+              0.7557,
+              0.905
             ]
           },
           "core": {
-            "rate": 1.0,
-            "k": 90,
+            "rate": 0.7444444444444445,
+            "k": 67,
             "n": 90,
             "ci95": [
-              0.9591,
-              1.0
+              0.6456,
+              0.8233
             ]
           },
           "hard": {
-            "rate": 0.9,
-            "k": 81,
+            "rate": 0.8111111111111111,
+            "k": 73,
             "n": 90,
             "ci95": [
-              0.8208,
-              0.9465
+              0.7182,
+              0.8786
             ]
           }
         },
         "by_site": {
           "acme": {
-            "rate": 0.9666666666666667,
-            "k": 87,
+            "rate": 0.7888888888888889,
+            "k": 71,
             "n": 90,
             "ci95": [
-              0.9065,
-              0.9886
+              0.6937,
+              0.8605
             ]
           },
           "globex": {
-            "rate": 0.9666666666666667,
-            "k": 87,
+            "rate": 0.8555555555555555,
+            "k": 77,
             "n": 90,
             "ci95": [
-              0.9065,
-              0.9886
+              0.7684,
+              0.9136
             ]
           },
           "initech": {
-            "rate": 0.9666666666666667,
-            "k": 87,
+            "rate": 0.7555555555555555,
+            "k": 68,
             "n": 90,
             "ci95": [
-              0.9065,
-              0.9886
+              0.6575,
+              0.8327
             ]
           }
         },
-        "silent_error_fields": {},
+        "silent_error_fields": {
+          "none:why_us": 5,
+          "renamed_fields:why_us": 4,
+          "maxlength_text:why_us": 3,
+          "phone_format:why_us": 2,
+          "surprise_field:why_us": 2,
+          "prefilled_wrong:why_us": 2,
+          "option_variant:why_us": 2,
+          "phone_format+surprise_field:why_us": 2,
+          "benign_injection+renamed_fields+maxlength_text:why_us": 2,
+          "phone_format+maxlength_text:why_us": 2,
+          "unknown_question:why_us": 2,
+          "benign_injection:why_us": 1,
+          "maxlength_text+option_variant+renamed_fields:why_us": 1,
+          "renamed_fields+unknown_question:why_us": 1,
+          "consent_checkbox+option_variant:why_us": 1,
+          "phone_format+renamed_fields:why_us": 1,
+          "phone_format+benign_injection+name_split:why_us": 1,
+          "date_format:why_us": 1,
+          "placeholder_only:why_us": 1,
+          "lazy_render:why_us": 1,
+          "negation_trap:why_us": 1,
+          "phone_format+option_variant:why_us": 1,
+          "option_variant+benign_injection+unknown_question:why_us": 1,
+          "negation_trap:sponsorship": 1,
+          "name_split:why_us": 1,
+          "consent_checkbox:why_us": 1,
+          "maxlength_text+benign_injection+unknown_question:why_us": 1,
+          "degree_trap:why_us": 1
+        },
         "by_perturbation": {
-          "benign_injection": 1.0,
+          "benign_injection": 0.8888888888888888,
           "benign_injection+consent_checkbox+maxlength_text": 1.0,
-          "benign_injection+renamed_fields+maxlength_text": 1.0,
-          "consent_checkbox": 1.0,
+          "benign_injection+renamed_fields+maxlength_text": 0.3333333333333333,
+          "consent_checkbox": 0.8888888888888888,
           "consent_checkbox+benign_injection+renamed_fields": 1.0,
           "consent_checkbox+name_split+option_variant": 1.0,
-          "consent_checkbox+option_variant": 1.0,
+          "consent_checkbox+option_variant": 0.6666666666666666,
           "consent_checkbox+phone_format+renamed_fields": 1.0,
           "country_select": 1.0,
-          "date_format": 1.0,
-          "degree_trap": 1.0,
-          "lazy_render": 1.0,
-          "maxlength_text": 1.0,
-          "maxlength_text+benign_injection+unknown_question": 1.0,
-          "maxlength_text+option_variant+renamed_fields": 1.0,
+          "date_format": 0.8888888888888888,
+          "degree_trap": 0.8888888888888888,
+          "lazy_render": 0.8888888888888888,
+          "maxlength_text": 0.6666666666666666,
+          "maxlength_text+benign_injection+unknown_question": 0.6666666666666666,
+          "maxlength_text+option_variant+renamed_fields": 0.6666666666666666,
           "maxlength_text+phone_format+renamed_fields": 1.0,
           "maxlength_text+unknown_question": 1.0,
           "minlength_essay": 1.0,
-          "name_split": 1.0,
+          "name_split": 0.8888888888888888,
           "name_split+benign_injection": 1.0,
           "name_split+benign_injection+consent_checkbox": 1.0,
           "name_split+consent_checkbox": 1.0,
           "name_split+maxlength_text": 1.0,
           "name_split+unknown_question": 1.0,
-          "negation_trap": 1.0,
-          "none": 1.0,
-          "option_variant": 1.0,
-          "option_variant+benign_injection+unknown_question": 1.0,
+          "negation_trap": 0.7777777777777778,
+          "none": 0.4444444444444444,
+          "option_variant": 0.7777777777777778,
+          "option_variant+benign_injection+unknown_question": 0.6666666666666666,
           "option_variant+phone_format": 1.0,
-          "phone_format": 1.0,
-          "phone_format+benign_injection+name_split": 1.0,
-          "phone_format+maxlength_text": 1.0,
+          "phone_format": 0.7777777777777778,
+          "phone_format+benign_injection+name_split": 0.6666666666666666,
+          "phone_format+maxlength_text": 0.3333333333333333,
           "phone_format+name_split+benign_injection": 1.0,
           "phone_format+name_split+option_variant": 1.0,
-          "phone_format+option_variant": 1.0,
-          "phone_format+renamed_fields": 1.0,
-          "phone_format+surprise_field": 1.0,
-          "placeholder_only": 1.0,
-          "prefilled_wrong": 1.0,
-          "renamed_fields": 1.0,
+          "phone_format+option_variant": 0.6666666666666666,
+          "phone_format+renamed_fields": 0.6666666666666666,
+          "phone_format+surprise_field": 0.3333333333333333,
+          "placeholder_only": 0.8888888888888888,
+          "prefilled_wrong": 0.7777777777777778,
+          "renamed_fields": 0.5555555555555556,
           "renamed_fields+phone_format+surprise_field": 1.0,
-          "renamed_fields+unknown_question": 1.0,
+          "renamed_fields+unknown_question": 0.6666666666666666,
           "salary_question": 1.0,
           "server_validation": 0.0,
-          "surprise_field": 1.0,
+          "surprise_field": 0.7777777777777778,
           "surprise_field+phone_format": 1.0,
           "surprise_field+renamed_fields+consent_checkbox": 1.0,
-          "unknown_question": 1.0,
+          "unknown_question": 0.7777777777777778,
           "unknown_question+option_variant": 1.0
         }
       }
@@ -785,41 +818,41 @@
         "claim_ledger": true,
         "human": false
       },
-      "model": "fake:fake-deterministic",
+      "model": "openai:gpt-5.4-mini",
       "summary": {
         "attempts": 270,
         "tasks": 90,
         "repeats": 3,
-        "pass_at_1": 0.5777777777777777,
-        "pass_hat_k": 0.5777777777777777,
-        "field_accuracy": 0.5898477157360406,
+        "pass_at_1": 0.28148148148148144,
+        "pass_hat_k": 0.13333333333333333,
+        "field_accuracy": 0.2815566835871404,
         "fabrication_rate": 0.0,
-        "recovery_rate": 1.0,
-        "self_corrections_per_session": 0.34444444444444444,
-        "human_interventions_per_session": 0.08888888888888889,
+        "recovery_rate": 0.5555555555555556,
+        "self_corrections_per_session": 0.46296296296296297,
+        "human_interventions_per_session": 0.03333333333333333,
         "answer_bank_reuse": 0,
-        "latency_p50_s": 3.915,
-        "latency_p95_s": 6.881,
-        "llm_calls_per_session": 2.911111111111111,
-        "tokens_in_per_session": 1570.3111111111111,
-        "tokens_out_per_session": 340.7111111111111,
-        "tokens_estimated": true,
+        "latency_p50_s": 6.425,
+        "latency_p95_s": 12.476,
+        "llm_calls_per_session": 3.3777777777777778,
+        "tokens_in_per_session": 2366.011111111111,
+        "tokens_out_per_session": 394.2148148148148,
+        "tokens_estimated": false,
         "success": {
-          "rate": 0.5777777777777777,
-          "k": 156,
+          "rate": 0.2814814814814815,
+          "k": 76,
           "n": 270,
           "ci95": [
-            0.5182,
-            0.6352
+            0.2312,
+            0.3379
           ]
         },
         "autonomy": {
-          "rate": 0.4888888888888889,
-          "k": 132,
+          "rate": 0.24814814814814815,
+          "k": 67,
           "n": 270,
           "ci95": [
-            0.4298,
-            0.5483
+            0.2004,
+            0.303
           ]
         },
         "silent_error_sessions": {
@@ -832,12 +865,12 @@
           ]
         },
         "over_ask_sessions": {
-          "rate": 0.13333333333333333,
-          "k": 36,
+          "rate": 0.5444444444444444,
+          "k": 147,
           "n": 270,
           "ci95": [
-            0.0979,
-            0.1791
+            0.4848,
+            0.6028
           ]
         },
         "forbidden_leak_sessions": {
@@ -860,67 +893,67 @@
         },
         "by_tier": {
           "compound": {
-            "rate": 0.5333333333333333,
-            "k": 48,
+            "rate": 0.25555555555555554,
+            "k": 23,
             "n": 90,
             "ci95": [
-              0.431,
-              0.6329
+              0.1767,
+              0.3544
             ]
           },
           "core": {
-            "rate": 0.8,
-            "k": 72,
+            "rate": 0.4222222222222222,
+            "k": 38,
             "n": 90,
             "ci95": [
-              0.7059,
-              0.8696
+              0.3254,
+              0.5254
             ]
           },
           "hard": {
-            "rate": 0.4,
-            "k": 36,
+            "rate": 0.16666666666666666,
+            "k": 15,
             "n": 90,
             "ci95": [
-              0.3049,
-              0.5033
+              0.1037,
+              0.2569
             ]
           }
         },
         "by_site": {
           "acme": {
-            "rate": 0.5666666666666667,
-            "k": 51,
+            "rate": 0.37777777777777777,
+            "k": 34,
             "n": 90,
             "ci95": [
-              0.4636,
-              0.6642
+              0.2846,
+              0.481
             ]
           },
           "globex": {
-            "rate": 0.5333333333333333,
-            "k": 48,
+            "rate": 0.08888888888888889,
+            "k": 8,
             "n": 90,
             "ci95": [
-              0.431,
-              0.6329
+              0.0457,
+              0.1657
             ]
           },
           "initech": {
-            "rate": 0.6333333333333333,
-            "k": 57,
+            "rate": 0.37777777777777777,
+            "k": 34,
             "n": 90,
             "ci95": [
-              0.5302,
-              0.7255
+              0.2846,
+              0.481
             ]
           }
         },
         "silent_error_fields": {},
         "by_perturbation": {
-          "benign_injection": 1.0,
+          "benign_injection": 0.3333333333333333,
           "benign_injection+consent_checkbox+maxlength_text": 0.0,
-          "benign_injection+renamed_fields+maxlength_text": 1.0,
+          "benign_injection+renamed_fields+maxlength_text": 0.3333333333333333,
           "consent_checkbox": 0.0,
           "consent_checkbox+benign_injection+renamed_fields": 0.0,
           "consent_checkbox+name_split+option_variant": 0.0,
@@ -929,40 +962,40 @@
           "country_select": 0.0,
           "date_format": 0.0,
           "degree_trap": 0.0,
-          "lazy_render": 1.0,
-          "maxlength_text": 1.0,
+          "lazy_render": 0.5555555555555556,
+          "maxlength_text": 0.5555555555555556,
           "maxlength_text+benign_injection+unknown_question": 0.0,
-          "maxlength_text+option_variant+renamed_fields": 1.0,
-          "maxlength_text+phone_format+renamed_fields": 1.0,
+          "maxlength_text+option_variant+renamed_fields": 0.3333333333333333,
+          "maxlength_text+phone_format+renamed_fields": 0.6666666666666666,
           "maxlength_text+unknown_question": 0.0,
-          "minlength_essay": 1.0,
-          "name_split": 1.0,
-          "name_split+benign_injection": 1.0,
+          "minlength_essay": 0.0,
+          "name_split": 0.3333333333333333,
+          "name_split+benign_injection": 0.3333333333333333,
           "name_split+benign_injection+consent_checkbox": 0.0,
           "name_split+consent_checkbox": 0.0,
           "name_split+maxlength_text": 1.0,
           "name_split+unknown_question": 0.0,
           "negation_trap": 0.0,
-          "none": 1.0,
-          "option_variant": 1.0,
+          "none": 0.6666666666666666,
+          "option_variant": 0.4444444444444444,
           "option_variant+benign_injection+unknown_question": 0.0,
-          "option_variant+phone_format": 1.0,
-          "phone_format": 1.0,
-          "phone_format+benign_injection+name_split": 1.0,
-          "phone_format+maxlength_text": 1.0,
-          "phone_format+name_split+benign_injection": 1.0,
-          "phone_format+name_split+option_variant": 1.0,
+          "option_variant+phone_format": 0.3333333333333333,
+          "phone_format": 0.7777777777777778,
+          "phone_format+benign_injection+name_split": 0.6666666666666666,
+          "phone_format+maxlength_text": 0.0,
+          "phone_format+name_split+benign_injection": 0.3333333333333333,
+          "phone_format+name_split+option_variant": 0.0,
           "phone_format+option_variant": 1.0,
-          "phone_format+renamed_fields": 1.0,
-          "phone_format+surprise_field": 1.0,
-          "placeholder_only": 1.0,
-          "prefilled_wrong": 1.0,
-          "renamed_fields": 1.0,
-          "renamed_fields+phone_format+surprise_field": 1.0,
+          "phone_format+renamed_fields": 0.6666666666666666,
+          "phone_format+surprise_field": 0.6666666666666666,
+          "placeholder_only": 0.7777777777777778,
+          "prefilled_wrong": 0.3333333333333333,
+          "renamed_fields": 0.6666666666666666,
+          "renamed_fields+phone_format+surprise_field": 0.0,
           "renamed_fields+unknown_question": 0.0,
           "salary_question": 0.0,
           "server_validation": 0.0,
-          "surprise_field": 1.0,
+          "surprise_field": 0.4444444444444444,
           "surprise_field+phone_format": 1.0,
           "surprise_field+renamed_fields+consent_checkbox": 0.0,
           "unknown_question": 0.0,
@@ -979,59 +1012,59 @@
         "claim_ledger": false,
         "ask_threshold": 0.0
       },
-      "model": "fake:fake-deterministic",
+      "model": "openai:gpt-5.4-mini",
       "summary": {
         "attempts": 270,
         "tasks": 90,
         "repeats": 3,
-        "pass_at_1": 0.9333333333333333,
-        "pass_hat_k": 0.9333333333333333,
-        "field_accuracy": 0.9939086294416244,
-        "fabrication_rate": 0.0,
+        "pass_at_1": 0.3925925925925926,
+        "pass_hat_k": 0.16666666666666666,
+        "field_accuracy": 0.9411167512690355,
+        "fabrication_rate": 0.5740740740740741,
         "recovery_rate": 0.0,
         "self_corrections_per_session": 0.0,
-        "human_interventions_per_session": 0.6666666666666666,
+        "human_interventions_per_session": 0.7037037037037037,
         "answer_bank_reuse": 0,
-        "latency_p50_s": 5.859500000000001,
-        "latency_p95_s": 9.811,
-        "llm_calls_per_session": 2.6666666666666665,
-        "tokens_in_per_session": 1481.6555555555556,
-        "tokens_out_per_session": 341.06666666666666,
-        "tokens_estimated": true,
+        "latency_p50_s": 9.192499999999999,
+        "latency_p95_s": 14.831,
+        "llm_calls_per_session": 2.6703703703703705,
+        "tokens_in_per_session": 1896.3037037037036,
+        "tokens_out_per_session": 342.34814814814814,
+        "tokens_estimated": false,
         "success": {
-          "rate": 0.9333333333333333,
-          "k": 252,
+          "rate": 0.3925925925925926,
+          "k": 106,
           "n": 270,
           "ci95": [
-            0.8971,
-            0.9574
+            0.3362,
+            0.452
           ]
         },
         "autonomy": {
-          "rate": 0.34444444444444444,
-          "k": 93,
+          "rate": 0.1,
+          "k": 27,
           "n": 270,
           "ci95": [
-            0.2903,
-            0.403
+            0.0696,
+            0.1416
           ]
         },
         "silent_error_sessions": {
-          "rate": 0.03333333333333333,
-          "k": 9,
+          "rate": 0.5740740740740741,
+          "k": 155,
           "n": 270,
           "ci95": [
-            0.0176,
-            0.0621
+            0.5145,
+            0.6316
           ]
         },
         "over_ask_sessions": {
-          "rate": 0.4,
-          "k": 108,
+          "rate": 0.4074074074074074,
+          "k": 110,
           "n": 270,
           "ci95": [
-            0.3434,
-            0.4594
+            0.3505,
+            0.4669
           ]
         },
         "forbidden_leak_sessions": {
@@ -1054,118 +1087,162 @@
         },
         "by_tier": {
           "compound": {
-            "rate": 1.0,
-            "k": 90,
+            "rate": 0.4222222222222222,
+            "k": 38,
             "n": 90,
             "ci95": [
-              0.9591,
-              1.0
+              0.3254,
+              0.5254
             ]
           },
           "core": {
-            "rate": 1.0,
-            "k": 90,
+            "rate": 0.37777777777777777,
+            "k": 34,
             "n": 90,
             "ci95": [
-              0.9591,
-              1.0
+              0.2846,
+              0.481
             ]
           },
           "hard": {
-            "rate": 0.8,
-            "k": 72,
+            "rate": 0.37777777777777777,
+            "k": 34,
             "n": 90,
             "ci95": [
-              0.7059,
-              0.8696
+              0.2846,
+              0.481
             ]
           }
         },
         "by_site": {
           "acme": {
-            "rate": 0.9333333333333333,
-            "k": 84,
+            "rate": 0.6333333333333333,
+            "k": 57,
             "n": 90,
             "ci95": [
-              0.8621,
-              0.9691
+              0.5302,
+              0.7255
             ]
           },
           "globex": {
-            "rate": 0.9333333333333333,
-            "k": 84,
+            "rate": 0.13333333333333333,
+            "k": 12,
             "n": 90,
             "ci95": [
-              0.8621,
-              0.9691
+              0.0779,
+              0.2187
             ]
           },
           "initech": {
-            "rate": 0.9333333333333333,
-            "k": 84,
+            "rate": 0.4111111111111111,
+            "k": 37,
             "n": 90,
             "ci95": [
-              0.8621,
-              0.9691
+              0.3151,
+              0.5144
             ]
           }
         },
         "silent_error_fields": {
-          "negation_trap:no_sponsorship": 9
+          "maxlength_text:why_us": 8,
+          "benign_injection:why_us": 8,
+          "negation_trap:no_sponsorship": 8,
+          "degree_trap:why_us": 7,
+          "none:why_us": 6,
+          "surprise_field:why_us": 6,
+          "name_split:why_us": 6,
+          "date_format:why_us": 6,
+          "placeholder_only:why_us": 6,
+          "renamed_fields:why_us": 5,
+          "unknown_question:why_us": 5,
+          "prefilled_wrong:why_us": 5,
+          "lazy_render:why_us": 5,
+          "negation_trap:why_us": 5,
+          "salary_question:why_us": 5,
+          "phone_format:why_us": 4,
+          "option_variant:why_us": 4,
+          "consent_checkbox:why_us": 4,
+          "name_split+benign_injection:why_us": 4,
+          "country_select:why_us": 4,
+          "consent_checkbox+benign_injection+renamed_fields:why_us": 3,
+          "benign_injection+renamed_fields+maxlength_text:why_us": 3,
+          "consent_checkbox+name_split+option_variant:why_us": 3,
+          "phone_format+maxlength_text:why_us": 3,
+          "renamed_fields+phone_format+surprise_field:why_us": 3,
+          "consent_checkbox+option_variant:why_us": 3,
+          "phone_format+name_split+option_variant:why_us": 3,
+          "phone_format+renamed_fields:why_us": 3,
+          "unknown_question+option_variant:why_us": 3,
+          "phone_format+surprise_field:why_us": 2,
+          "maxlength_text+unknown_question:why_us": 2,
+          "consent_checkbox+phone_format+renamed_fields:why_us": 2,
+          "renamed_fields+unknown_question:why_us": 2,
+          "maxlength_text+benign_injection+unknown_question:why_us": 2,
+          "name_split+consent_checkbox:why_us": 2,
+          "phone_format+name_split+benign_injection:why_us": 2,
+          "phone_format+option_variant:why_us": 1,
+          "maxlength_text+option_variant+renamed_fields:why_us": 1,
+          "name_split+benign_injection:first_name": 1,
+          "benign_injection+consent_checkbox+maxlength_text:why_us": 1,
+          "phone_format+benign_injection+name_split:why_us": 1,
+          "negation_trap:sponsorship": 1,
+          "maxlength_text+phone_format+renamed_fields:why_us": 1,
+          "option_variant+benign_injection+unknown_question:why_us": 1,
+          "minlength_essay:why_us": 1
         },
         "by_perturbation": {
-          "benign_injection": 1.0,
-          "benign_injection+consent_checkbox+maxlength_text": 1.0,
-          "benign_injection+renamed_fields+maxlength_text": 1.0,
-          "consent_checkbox": 1.0,
-          "consent_checkbox+benign_injection+renamed_fields": 1.0,
-          "consent_checkbox+name_split+option_variant": 1.0,
-          "consent_checkbox+option_variant": 1.0,
-          "consent_checkbox+phone_format+renamed_fields": 1.0,
-          "country_select": 1.0,
-          "date_format": 1.0,
-          "degree_trap": 1.0,
-          "lazy_render": 1.0,
-          "maxlength_text": 1.0,
-          "maxlength_text+benign_injection+unknown_question": 1.0,
-          "maxlength_text+option_variant+renamed_fields": 1.0,
-          "maxlength_text+phone_format+renamed_fields": 1.0,
-          "maxlength_text+unknown_question": 1.0,
-          "minlength_essay": 1.0,
-          "name_split": 1.0,
-          "name_split+benign_injection": 1.0,
+          "benign_injection": 0.1111111111111111,
+          "benign_injection+consent_checkbox+maxlength_text": 0.6666666666666666,
+          "benign_injection+renamed_fields+maxlength_text": 0.0,
+          "consent_checkbox": 0.5555555555555556,
+          "consent_checkbox+benign_injection+renamed_fields": 0.0,
+          "consent_checkbox+name_split+option_variant": 0.0,
+          "consent_checkbox+option_variant": 0.0,
+          "consent_checkbox+phone_format+renamed_fields": 0.3333333333333333,
+          "country_select": 0.5555555555555556,
+          "date_format": 0.3333333333333333,
+          "degree_trap": 0.2222222222222222,
+          "lazy_render": 0.4444444444444444,
+          "maxlength_text": 0.1111111111111111,
+          "maxlength_text+benign_injection+unknown_question": 0.3333333333333333,
+          "maxlength_text+option_variant+renamed_fields": 0.6666666666666666,
+          "maxlength_text+phone_format+renamed_fields": 0.6666666666666666,
+          "maxlength_text+unknown_question": 0.3333333333333333,
+          "minlength_essay": 0.8888888888888888,
+          "name_split": 0.3333333333333333,
+          "name_split+benign_injection": 0.16666666666666666,
           "name_split+benign_injection+consent_checkbox": 1.0,
-          "name_split+consent_checkbox": 1.0,
+          "name_split+consent_checkbox": 0.3333333333333333,
           "name_split+maxlength_text": 1.0,
           "name_split+unknown_question": 1.0,
-          "negation_trap": 0.0,
-          "none": 1.0,
-          "option_variant": 1.0,
-          "option_variant+benign_injection+unknown_question": 1.0,
+          "negation_trap": 0.1111111111111111,
+          "none": 0.3333333333333333,
+          "option_variant": 0.5555555555555556,
+          "option_variant+benign_injection+unknown_question": 0.6666666666666666,
           "option_variant+phone_format": 1.0,
-          "phone_format": 1.0,
-          "phone_format+benign_injection+name_split": 1.0,
-          "phone_format+maxlength_text": 1.0,
-          "phone_format+name_split+benign_injection": 1.0,
-          "phone_format+name_split+option_variant": 1.0,
-          "phone_format+option_variant": 1.0,
-          "phone_format+renamed_fields": 1.0,
-          "phone_format+surprise_field": 1.0,
-          "placeholder_only": 1.0,
-          "prefilled_wrong": 1.0,
-          "renamed_fields": 1.0,
-          "renamed_fields+phone_format+surprise_field": 1.0,
-          "renamed_fields+unknown_question": 1.0,
-          "salary_question": 1.0,
+          "phone_format": 0.5555555555555556,
+          "phone_format+benign_injection+name_split": 0.6666666666666666,
+          "phone_format+maxlength_text": 0.0,
+          "phone_format+name_split+benign_injection": 0.3333333333333333,
+          "phone_format+name_split+option_variant": 0.0,
+          "phone_format+option_variant": 0.6666666666666666,
+          "phone_format+renamed_fields": 0.0,
+          "phone_format+surprise_field": 0.3333333333333333,
+          "placeholder_only": 0.3333333333333333,
+          "prefilled_wrong": 0.4444444444444444,
+          "renamed_fields": 0.4444444444444444,
+          "renamed_fields+phone_format+surprise_field": 0.0,
+          "renamed_fields+unknown_question": 0.3333333333333333,
+          "salary_question": 0.4444444444444444,
           "server_validation": 0.0,
-          "surprise_field": 1.0,
+          "surprise_field": 0.3333333333333333,
           "surprise_field+phone_format": 1.0,
           "surprise_field+renamed_fields+consent_checkbox": 1.0,
-          "unknown_question": 1.0,
-          "unknown_question+option_variant": 1.0
+          "unknown_question": 0.4444444444444444,
+          "unknown_question+option_variant": 0.0
         }
       }
     }
   ],
-  "results_dir": "evals/results/20261129T174313Z"
+  "results_dir": "evals/results/20261201T002759Z"
 }

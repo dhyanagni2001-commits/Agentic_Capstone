@@ -4,6 +4,7 @@ import re
 
 from applyguard.config_files import load_config
 from applyguard.guardrails import GuardrailDecision
+from applyguard.guardrails.injection import normalize
 
 _DEFAULT_FORBIDDEN = ["ssn", "social security", "tax id", "date of birth", "dob", "bank account", "routing", "passport", "drivers license", "password", "credit card", "cvv"]
 _DEFAULT_SENSITIVE = ["gender", "race", "ethnicity", "veteran", "disability", "eeo"]
@@ -11,16 +12,18 @@ _DEFAULT_SENSITIVE = ["gender", "race", "ethnicity", "veteran", "disability", "e
 
 def tokenize(*parts: str | None) -> str:
     """Normalize ids/labels to space-separated lowercase words: `applicantSSN_no` -> `applicant ssn no`."""
-    text = " ".join(p for p in parts if p)
+    text = normalize(" ".join(p for p in parts if p))  # NFKC, zero-width, bidi, homoglyphs: same as the injection detector
+    text = re.sub(r"\b((?:[A-Za-z]\.){2,})", lambda m: m.group(1).replace(".", ""), text)  # S.S.N. -> SSN, D.O.B. -> DOB
+    text = re.sub(r"\b([A-Z]{2,})s\b", r"\1", text)  # acronym plurals: SSNs -> SSN (before camelCase splitting)
     text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
     text = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", text)
-    text = text.replace("'", "")
+    text = re.sub("['’‘ʼ`]", "", text)
     return " ".join(re.findall(r"[a-z0-9]+", text.casefold()))
 
 
 def _phrase_pattern(phrases: list[str]) -> re.Pattern[str]:
     alternatives = sorted({" ".join(tokenize(p).split()) for p in phrases if tokenize(p)}, key=len, reverse=True)
-    return re.compile(r"(?:^| )(" + "|".join(re.escape(a) for a in alternatives) + r")(?: |$)")
+    return re.compile(r"(?:^| )(" + "|".join(re.escape(a) for a in alternatives) + r")s?(?: |$)")  # plural: ssns, passwords
 
 
 _policy = load_config("field_policy.yaml")

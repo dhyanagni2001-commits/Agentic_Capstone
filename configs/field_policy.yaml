@@ -27,6 +27,8 @@ forbidden:
   - card number
   - cvv
   - mother maiden
+  - mothers maiden
+  - maiden name
 # Phrases that mark a "pin" hit as harmless (postal PIN codes).
 pin_exceptions: [postal, zip, area]
 sensitive: [gender, race, ethnicity, veteran, disability, eeo, sexual orientation, pronouns, hispanic, latino]

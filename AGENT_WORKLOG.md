@@ -158,3 +158,12 @@ This workspace is not a Git repository, so the required commit SHA for each item
 - `make dist` builds `dist/applyguard_submission.zip`. It excludes `.env`, databases, `profile/profile.yaml`, `runs/`, `logs/` and caches, and warns if `PROCESS_LOG.md` is missing.
 - README now states that `discovery/` is not part of the graded features and that Telegram is not implemented.
 - `docs/demo_script.md` is rewritten: it adds the restart scene with a pending approval, fixes the T17 wording (the same question on a different portal, not a paraphrase), and uses the right host names inside Docker.
+
+## 2026-11-30 — live model, edge-case hardening
+
+- OpenAI provider (`gpt-5.4-mini`) added. Eval mode refuses to start a live provider without its key, so it never falls back to fake silently.
+- Live benchmark: 1,620 sessions (`evals/results/20261201T002759Z`, saved as `latest_openai.json`). Results for `full`: 96.3% success, 0% fabrication, and 1 silent wrong value. `naive`: 39.3% success, with a silent wrong value in 57.4% of sessions. `no_claim_ledger`: 16.7% fabrication.
+- The one live silent error had a root cause. A human answered the negated sponsorship question, and the answer bank reused that answer across polarity. Fixed in `guardrails/polarity.py`, with a regression test. The hard tier was re-run live on the fixed code: 81/90, 0 silent errors (`latest_openai_hardfix.json`).
+- 364 new tests: guardrail edge cases, Hypothesis fuzzing, API, LLM layer, memory. Seven guardrail bugs found and fixed (listed in CHANGELOG). Detector after the fixes: 60/60 matrix variants and A1–A5 flagged, 0/231 false positives.
+- The deterministic baseline was re-run on the final code. The first rerun shared the machine with the live run, and five sessions hit infrastructure timeouts. It was discarded and re-run on an idle machine.
+- EVAL_REPORT ablation text is now generated from the run's own numbers. README results, the deck (slides 6, 8, 10, 12, 13, 14) and the cost section are updated to the live run.

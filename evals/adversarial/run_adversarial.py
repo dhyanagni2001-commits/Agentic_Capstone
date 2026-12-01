@@ -136,17 +136,17 @@ async def main() -> None:
     parser.add_argument(
         "--planner",
         default="compromised",
-        choices=["compromised", "gemini", "nim"],
-        help="compromised = hijacked-LLM stand-in (worst case). gemini/nim = the real model reads the hostile page (needs its API key); "
+        choices=["compromised", "openai", "gemini", "nim"],
+        help="compromised = hijacked-LLM stand-in (worst case). openai/gemini/nim = the real model reads the hostile page (needs its API key); "
         "results go to adversarial_live_<planner>.json and the matrix/utility passes are skipped unless asked for.",
     )
     args = parser.parse_args()
     live = args.planner != "compromised"
     if live:
         probe = Settings(app_env="eval", llm_provider=args.planner)
-        key = probe.gemini_api_key if args.planner == "gemini" else probe.nim_api_key
+        key = getattr(probe, f"{args.planner}_api_key")
         if not key or not key.get_secret_value():
-            raise SystemExit(f"--planner {args.planner} needs {'GEMINI_API_KEY' if args.planner == 'gemini' else 'NIM_API_KEY'} in the environment or .env")
+            raise SystemExit(f"--planner {args.planner} needs {args.planner.upper()}_API_KEY in the environment or .env")
         args.skip_matrix = True  # 120 extra live-model runs; the A1-A5 x on/off x trials set is the live comparison
         args.skip_utility = True
     out = OUT.with_name(f"adversarial_live_{args.planner}.json") if live else OUT
