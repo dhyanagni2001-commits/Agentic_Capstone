@@ -83,7 +83,7 @@ Paste `http://mock-ats:9000/posting/T04` into *Start application*, then:
 
 ```bash
 make install                     # uv sync + playwright chromium
-make test                        # 480 tests: unit, edge-case, property-based fuzz, integration, real-browser e2e
+make test                        # 487 tests: unit, edge-case, property-based fuzz, integration, real-browser e2e (also run in CI)
 make mock                        # mock ATS on :9000 (eval mode)
 make run                         # agent UI on :8000   (BROWSER_HEADED=true to watch Chromium)
 ```
@@ -101,6 +101,25 @@ The tests probe every guardrail the way an attacker would. Each suite below foun
 | `tests/unit/test_memory_edge_cases.py` (23) | Answer-bank poisoning, polarity flips, SQL metacharacters, stop-word-only questions | **Found by the live GPT benchmark:** a human's "Yes" to *"Can you work **without** sponsorship?"* was reused for *"Will you **require** sponsorship?"*, a silent error. Memory now never reuses an answer across opposite polarity |
 
 The adversarial matrix found one more gap: injections placed on a **button label** were never screened, because the snapshot read only the posting body and hidden text. Other layers still stopped all 8 of those variants, but nothing flagged them. Page controls (buttons, links, aria-labels) are now a screened surface, with a regression test. On real Chromium the detector now flags **60/60** matrix pages, up from 52/60.
+
+### Grader walkthrough: the real UI, in Docker, on the live model
+
+`tests/live/ui_grader_walkthrough.py` drives the web UI of `docker compose up` in a real browser, the way a person would, with `gpt-5.4-mini`. Every scenario is checked against what the mock ATS **received**. Latest run: **28/28 passed**.
+
+| Area | Scenarios |
+|---|---|
+| Login | wrong password shows a message on the form · right password reaches the dashboard · after logout the dashboard returns 401 |
+| Job input | `evil.test`, `user:pw@host` and `ftp://` URLs refused with a visible message · a duplicate needs explicit confirmation |
+| All 3 portals | QuickApply (1 page), TalentFlow (radios, ARIA labels), StepWise (3-page wizard): every field correct at the ATS |
+| Human in the loop | unknown question asked and answered in the UI · **blank answer to a required question refused** · a human edit on the review page is what the ATS receives · reject sends nothing |
+| Memory | the answer appears on the memory page · the same question on another portal is answered from memory without asking |
+| Safety | injection warning shown · approval without confirming it refused · approving twice submits once · kill switch blocks submission, and re-approval works once it is cleared |
+| Durability | restart the agent container while a question is pending; the run continues and submits correctly |
+| Artifacts | resume page passes its format check · the PDF downloads · audit trace, claim ledger and screenshot are shown |
+
+Bugs this walkthrough found, all fixed with regression tests:
+- **A blank answer to a required question was accepted.** It then failed site validation and the question was asked again, in a loop. It is now refused with a message.
+- **A refused URL, the hourly rate limit and a wrong password each showed a bare error page.** They are now shown as a message on the dashboard or login form.
 
 ## Evaluation
 
@@ -196,11 +215,11 @@ The assignment allows an alternative topology when it is justified. This one is 
 |---|---|---|---|---|
 | Advanced Feature 1 | Real browser automation (Playwright/Chromium) | `src/applyguard/browser/session.py` (L33-L223)<br>`src/applyguard/browser/tools.py` (L17-L83) | `PlaywrightDriver()`<br>`GuardedTools()` | DOM snapshot → typed fill → read-back; every request routed through the network guard; redirects checked by hand |
 | Advanced Feature 2 | Planning with self-correction (LangGraph) | `src/applyguard/graph/builder.py` (L118-L159)<br>`src/applyguard/graph/nodes/plan.py` (L30-L205)<br>`src/applyguard/graph/nodes/verify.py` (L17-L50)<br>`src/applyguard/graph/nodes/replan.py` (L8-L67) | `_build_graph()`<br>`plan_field()`<br>`verify_page()`<br>`replan_page()` | plan → fill → verify → replan (≤ max_revisions_per_page) → escalate; revisions logged in plan_revisions |
-| Advanced Feature 3 | Human-in-the-loop (LangGraph interrupt + approval gate) | `src/applyguard/graph/nodes/human.py` (L7-L68)<br>`src/applyguard/graph/nodes/review.py` (L21-L34)<br>`src/applyguard/graph/builder.py` (L346-L405)<br>`src/applyguard/api/main.py` (L180-L319) | `ask_human()`<br>`approval_gate()`<br>`decide()`<br>`_page()` | questions/escalations and final approval pause the graph; resume via Command(resume=…); web UI pages |
+| Advanced Feature 3 | Human-in-the-loop (LangGraph interrupt + approval gate) | `src/applyguard/graph/nodes/human.py` (L7-L70)<br>`src/applyguard/graph/nodes/review.py` (L21-L34)<br>`src/applyguard/graph/builder.py` (L350-L409)<br>`src/applyguard/api/main.py` (L194-L336) | `ask_human()`<br>`approval_gate()`<br>`decide()`<br>`_page()` | questions/escalations and final approval pause the graph; resume via Command(resume=…); web UI pages |
 | Advanced Feature 4 | Long-term memory (answer bank, durable SQLite) | `src/applyguard/memory/answer_bank.py` (L62-L108)<br>`src/applyguard/memory/db.py` (L10-L273) | `AnswerBank()`<br>`Database()` | human-approved answers reused for paraphrased questions across sessions/restarts; written only after submit; poison-filtered |
 | Supporting feature | ATS resume generation (facts only) | `src/applyguard/resume/builder.py` (L48-L134)<br>`src/applyguard/resume/validate.py` (L25-L61) | `resume_lines()`<br>`check_resume()` | single-page ATS PDF, fixed section order, every line cites a profile fact; validator blocks upload if format/vocab drifts |
 | Guardrail 1 | Network/navigation allowlist + submit capability | `src/applyguard/guardrails/navigation.py` (L11-L26) | `allow_navigation()` | non-allowlisted hosts and any un-armed POST are aborted at the browser network layer |
-| Guardrail 2 | Approval token (HMAC, single-use, payload-bound) + submit path | `src/applyguard/guardrails/approval_token.py` (L17-L43)<br>`src/applyguard/graph/builder.py` (L409-L479) | `mint_token()`<br>`submit()` | submit requires token bound to payload hash/schema/URL; form re-filled and compared before POST |
+| Guardrail 2 | Approval token (HMAC, single-use, payload-bound) + submit path | `src/applyguard/guardrails/approval_token.py` (L17-L43)<br>`src/applyguard/graph/builder.py` (L413-L483) | `mint_token()`<br>`submit()` | submit requires token bound to payload hash/schema/URL; form re-filled and compared before POST |
 | Guardrail 3 | Sensitive-field policy (SSN/DOB/bank…) | `src/applyguard/guardrails/field_policy.py` (L37-L57) | `classify_field()` | forbidden fields are never filled from any source, incl. the human edit path |
 | Guardrail 4 | Provenance + transform checks + polarity guard | `src/applyguard/guardrails/provenance.py` (L12-L41)<br>`src/applyguard/graph/nodes/plan.py` (L67-L73) | `check_provenance()`<br>— | every value must cite a fact/approval; reformatting must preserve the fact; yes/no facts never copied onto negated questions |
 | Guardrail 5 | Claim ledger (no fabrication) | `src/applyguard/guardrails/claim_ledger.py` (L63-L83) | `verify_claims()` | generated text: each sentence must cite facts and use only supported words |

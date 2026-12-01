@@ -5,6 +5,10 @@
 - Fixed: Unicode tag-character and bidi-control injections; obfuscated forbidden labels (dotted, plural, full-width, zero-width, homoglyph, typographic apostrophe); non-ASCII token signature crash; phone transform country-code change; option transform prefix match; exfiltration-pattern false positive.
 - Fixed (found by the live GPT-5.4-mini benchmark): the answer bank reused an answer across opposite-polarity questions. Shared `guardrails/polarity.py`.
 - Fixed: text on page controls (button labels, links, aria-labels) was never screened by the injection detector. The adversarial matrix's 8 `button` variants were stopped by other layers but never flagged. It is now its own `controls` surface.
+- Fixed (found by the UI grader walkthrough): a blank answer to a required question was accepted and looped; it is now refused with a message, and the question form marks required fields.
+- Fixed: a refused job URL, the hourly rate limit and a wrong password now show a message on the dashboard or login page instead of a bare error body.
+- `tests/live/ui_grader_walkthrough.py`: 28 real-browser scenarios against the Docker stack on the live model (28/28 pass).
+- CI installs Playwright Chromium, so the real-browser e2e tests run in CI.
 - OpenAI provider; the claim-ledger rewrite loop; the live adversarial runner.
 
 ## 2026-11-29 — Technical presentation

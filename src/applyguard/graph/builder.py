@@ -299,6 +299,10 @@ class ApplicationWorkflow:
         unknown = set(answers) - set(asked)
         if unknown:
             raise InvalidInput(f"unknown answer fields: {', '.join(sorted(unknown))}")
+        missing = sorted(q["label"] for fid, q in asked.items() if q.get("required") and not str(answers.get(fid) or "").strip())
+        if missing:
+            # Accepting a blank answer for a required field would only fail verify and re-ask in a loop.
+            raise InvalidInput(f"an answer is required for: {'; '.join(missing)[:300]}")
         for field_id, value in answers.items():
             if "\x00" in value or len(value) > 10_000:
                 raise InvalidInput(f"invalid value for {field_id}")

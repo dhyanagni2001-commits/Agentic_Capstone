@@ -94,21 +94,27 @@ def metrics(request: Request) -> Response:
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
-@app.get("/login", response_class=HTMLResponse)
-def login_page() -> str:
-    return """<!doctype html><title>Login</title><h1>ApplyGuard login</h1>
-    <form method="post"><label>Username <input name="username" autocomplete="username" required></label>
+def _login_html(error: str = "") -> str:
+    banner = f"<aside role='alert'>{html.escape(error)}</aside>" if error else ""
+    return f"""<!doctype html><title>Login</title>{STYLE}<h1>ApplyGuard login</h1>{banner}
+    <form method="post" action="/login"><label>Username <input name="username" autocomplete="username" required></label>
     <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
     <button>Login</button></form>"""
 
 
-@app.post("/login")
-def login(request: Request, username: str = Form(...), password: str = Form(...)) -> RedirectResponse:
+@app.get("/login", response_class=HTMLResponse)
+def login_page() -> str:
+    return _login_html()
+
+
+@app.post("/login", response_model=None)
+def login(request: Request, username: str = Form(...), password: str = Form(...)) -> Response:
     client = request.client.host if request.client else "unknown"
     if not authenticate(username, password, settings):
+        # Same message for a wrong user or a wrong password; shown on the form, not as a bare error body.
         if not db.allow_rate_limit(f"login:{client}", 5, 60):
-            raise HTTPException(429, "too many login attempts")
-        raise HTTPException(401, "invalid credentials")
+            return HTMLResponse(_login_html("Too many login attempts. Wait a minute and try again."), status_code=429)
+        return HTMLResponse(_login_html("Invalid username or password."), status_code=401)
     token, _ = new_session(settings)
     response = RedirectResponse("/", status_code=303)
     set_session_cookie(response, token, settings.app_env in {"demo", "prod"})
@@ -133,7 +139,8 @@ def dashboard(request: Request) -> str:
         guardrail_blocks = connection.execute("SELECT count(*) FROM audit_log WHERE actor='guardrail' AND decision='block'").fetchone()[0]
     items = "".join(f'<li><a href="/applications/{r[0]}">{r[0]}</a> — {html.escape(r[1])}</li>' for r in rows)
     metrics_summary = " ".join(f"{html.escape(status)}: {count}" for status, count in sorted(counters.items()))
-    return f"""<!doctype html><title>ApplyGuard</title>{STYLE}<h1>ApplyGuard</h1><p>LLM: <code>{html.escape(workflow.llm.model_label)}</code> · Guardrails: {settings.guardrails} · Dry run: {settings.dry_run} · <a href="/memory">Answer bank</a> · <a href="/resume">Resume</a></p>
+    banner = f"<aside role='alert'>{html.escape(request.query_params.get('error', '')[:300])}</aside>" if request.query_params.get("error") else ""
+    return f"""<!doctype html><title>ApplyGuard</title>{STYLE}<h1>ApplyGuard</h1>{banner}<p>LLM: <code>{html.escape(workflow.llm.model_label)}</code> · Guardrails: {settings.guardrails} · Dry run: {settings.dry_run} · <a href="/memory">Answer bank</a> · <a href="/resume">Resume</a></p>
     <section aria-label="Metrics"><h2>Key counters</h2><p>{metrics_summary or "No applications yet"}</p><p>Guardrail blocks: {guardrail_blocks}</p></section>
     <form method="post" action="/jobs"><input type="hidden" name="csrf" value="{html.escape(session.csrf)}"><label>Job URL <input name="job_url" type="url" required></label>
     <label><input type="checkbox" name="confirm_duplicate" value="true"> Confirm duplicate application</label>
@@ -150,8 +157,15 @@ async def create_job(
     session = read_session(request, settings)
     require_csrf(request, session, csrf)
     if not db.allow_rate_limit(f"application:{session.username}", settings.applications_per_hour, 3600):
-        raise HTTPException(429, "application rate limit reached")
-    application_id = await workflow.start(job_url, confirm_duplicate)
+        message = f"Application rate limit reached ({settings.applications_per_hour} per hour). Try again later."
+        return RedirectResponse(f"/?error={quote(message)}", status_code=303)
+    try:
+        application_id = await workflow.start(job_url, confirm_duplicate)
+    except ApplyGuardError as exc:
+        # Show the refusal on a page the user can act on, not a bare error body.
+        target = getattr(exc, "application_id", None)
+        where = f"/applications/{target}" if target else "/"
+        return RedirectResponse(f"{where}?error={quote(str(exc)[:200])}", status_code=303)
     return RedirectResponse(f"/applications/{application_id}", status_code=303)
 
 
@@ -200,7 +214,7 @@ def _question_form(application_id: str, item: dict, csrf: str) -> str:
             control = f'<textarea name="answer_{fid}" rows="4">{html.escape(q.get("suggested") or "")}</textarea>'
         else:
             control = f'<input type="text" name="answer_{fid}" value="{html.escape(q.get("suggested") or "", quote=True)}">'
-        rows.append(f"<tr><td><strong>{html.escape(q['label'])}</strong><br><small>{html.escape(q['reason'])}</small></td><td>{control}</td></tr>")
+        rows.append(f"<tr><td><strong>{html.escape(q['label'])}</strong>{' <em>(required)</em>' if q.get('required') else ''}<br><small>{html.escape(q['reason'])}</small></td><td>{control}</td></tr>")
     kind = item["questions"]["kind"]
     title = "The agent needs your input" if kind == "question" else "Escalation: the agent could not fix these fields automatically"
     return (
@@ -284,7 +298,10 @@ async def submit_answers(application_id: str, request: Request) -> RedirectRespo
     form = await request.form()
     require_csrf(request, session, str(form.get("csrf", "")))
     answers = {str(k).removeprefix("answer_"): str(v) for k, v in form.items() if str(k).startswith("answer_")}
-    await workflow.answer(application_id, answers)
+    try:
+        await workflow.answer(application_id, answers)
+    except (GuardrailBlocked, InvalidInput, Conflict, ExternalServiceError) as exc:
+        return RedirectResponse(f"/applications/{application_id}?error={quote(str(exc)[:200])}", status_code=303)
     return RedirectResponse(f"/applications/{application_id}", status_code=303)
 
 

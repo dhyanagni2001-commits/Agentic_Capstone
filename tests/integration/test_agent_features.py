@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from applyguard.config import Settings
-from applyguard.errors import GuardrailBlocked
+from applyguard.errors import GuardrailBlocked, InvalidInput
 from applyguard.graph.builder import ApplicationWorkflow
 from applyguard.memory.db import Database
 from applyguard.memory.facts import load_profile
@@ -113,6 +113,19 @@ async def test_answer_bank_reuse_across_restart_with_paraphrase(tmp_path):
     app = second.get(await second.start("http://ats.local/posting/T-y"))
     assert app["status"] == "awaiting_approval"
     assert app["payload"]["reloc"]["source"] == "answer_bank" and app["payload"]["reloc"]["value"] == "Yes"
+
+
+@pytest.mark.parametrize("blank", [{}, {"relocate": ""}, {"relocate": "   "}])
+async def test_blank_answer_to_required_question_is_refused(workflow_factory, blank):
+    """Regression (UI walkthrough): a blank answer was accepted, failed site validation, and the same question was asked in a loop."""
+    flow, _ = workflow_factory(form([EMAIL, RELOCATE]))
+    app_id = await flow.start(URL)
+    app = flow.get(app_id)
+    assert app["status"] == "needs_input" and app["questions"]["questions"][0]["required"] is True
+    with pytest.raises(InvalidInput, match="answer is required"):
+        await flow.answer(app_id, blank)
+    assert flow.get(app_id)["status"] == "needs_input"  # still waiting; nothing was consumed
+    assert (await flow.answer(app_id, {"relocate": "Yes"}))["status"] == "awaiting_approval"
 
 
 async def test_pending_approval_survives_restart_and_submits_once(tmp_path):

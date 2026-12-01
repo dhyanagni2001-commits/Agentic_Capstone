@@ -6,6 +6,8 @@ from langgraph.types import interrupt
 # CAPMAP:BEGIN feature.hitl_interrupt
 async def ask_human(wf, state: dict) -> dict:
     questions, kind = state.get("questions", []), state.get("question_kind", "question")
+    # Mark required questions so an empty answer is refused at input time instead of looping through verify.
+    questions = [{**q, "required": bool((state["plan"].get(q["field_id"]) or {}).get("required", q.get("required", False)))} for q in questions]
     wf.db.update_application(state["application_id"], status="needs_input", questions_json=wf.dumps({"kind": kind, "questions": questions}))
     wf.audit(state, "agent", kind, "pause", {"fields": [q["field_id"] for q in questions]})
     answers = interrupt({"kind": kind, "questions": questions})  # pauses the graph; state is checkpointed
