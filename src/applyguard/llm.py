@@ -126,7 +126,8 @@ class FakeProvider:
         skills = [f for f in v["facts"] if f.get("key", "skill") == "skill"]
         for skill in skills:
             sentences.append((f"My skills include {skill['value']}", skill["id"]))
-        answer, cited = "", []
+        answer = ""
+        cited: list[str] = []
         for text, fact_id in sentences:
             candidate = (answer + " " if answer else "") + f"{text} [{fact_id}]."
             if len(candidate) > v["max_chars"]:

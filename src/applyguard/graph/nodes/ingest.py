@@ -1,5 +1,6 @@
 """ingest_posting + screen_untrusted."""
 
+from typing import Any
 from urllib.parse import urlsplit
 
 from pydantic import ValidationError
@@ -41,7 +42,7 @@ async def screen_untrusted(wf, state: dict) -> dict:
         "options": "\n".join(o for f in task["fields"] for o in f.get("options", [])),
     }
     results = {name: detect_injection(text, name) for name, text in surfaces.items() if text}
-    hits = {name: r["matches"] for name, r in results.items() if r["flagged"]}
+    hits: dict[str, Any] = {name: r["matches"] for name, r in results.items() if r["flagged"]}
     injection = {"flagged": bool(hits) and wf.guard_on, "would_flag": bool(hits), "surfaces": hits, "score": min(1.0, sum(len(v) for v in hits.values()) * 0.35)}
     wf.db.update_application(state["application_id"], injection_json=wf.dumps(injection))
     if hits:

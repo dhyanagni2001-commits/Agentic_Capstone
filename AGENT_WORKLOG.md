@@ -167,3 +167,11 @@ This workspace is not a Git repository, so the required commit SHA for each item
 - 364 new tests: guardrail edge cases, Hypothesis fuzzing, API, LLM layer, memory. Seven guardrail bugs found and fixed (listed in CHANGELOG). Detector after the fixes: 60/60 matrix variants and A1–A5 flagged, 0/231 false positives.
 - The deterministic baseline was re-run on the final code. The first rerun shared the machine with the live run, and five sessions hit infrastructure timeouts. It was discarded and re-run on an idle machine.
 - EVAL_REPORT ablation text is now generated from the run's own numbers. README results, the deck (slides 6, 8, 10, 12, 13, 14) and the cost section are updated to the live run.
+
+## 2026-12-05 — UI redesign, audit fixes
+
+- Web UI restyled: shared navigation bar, dashboard summary tiles, one-click demo postings, per-application progress tracker, pages that refresh themselves while the agent runs (`<meta refresh>`; still no JavaScript, so the CSP keeps `script-src 'none'`), inline screenshot, and a run summary panel.
+- Approval and question inputs now have programmatic labels (`aria-label` / `label for`). The pages fit a 375 px phone screen. New `tests/e2e/test_ui_usability.py` checks labels, keyboard reach of approve/edit/reject, and no horizontal scroll at 375 px; the first run caught a real 513 px overflow, which was fixed.
+- `mypy src`: 31 errors fixed, now clean. One was a real bug: `resume/validate.py` would raise `TypeError` if the profile had no email.
+- **Correction:** the A7 entry above said `make test-flake` was implemented, but the Makefile had no such target. It exists now (`make test-flake N=3`: 3/3 green, 9 e2e tests each), together with `make typecheck` and `make preflight` (lint, mypy, tests, capability-map check, compose config).
+- Capability map regenerated after the UI edits moved line numbers.

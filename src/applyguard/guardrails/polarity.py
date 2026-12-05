@@ -10,4 +10,6 @@ NEGATION = re.compile(r"\b(without|not|never|no longer|unable|cannot|can't|won't
 
 
 def is_negated(text: str | None) -> bool:
-    return bool(text) and NEGATION.search(text.replace("’", "'")) is not None
+    if not text:
+        return False
+    return NEGATION.search(text.replace("’", "'")) is not None

@@ -1,5 +1,7 @@
 """ask_human / escalate: LangGraph interrupt() surfaced on the web question page; resumed by Command(resume=...)."""
 
+from typing import Any
+
 from langgraph.types import interrupt
 
 
@@ -30,7 +32,7 @@ async def escalate(wf, state: dict) -> dict:
 
     questions, plan = [], dict(state["plan"])
     for issue in state.get("issues", []):
-        field = issue.get("field") or next((f for f in state["task"]["fields"] if f["field_id"] == issue["field_id"]), {})
+        field: dict[str, Any] = issue.get("field") or next((f for f in state["task"]["fields"] if f["field_id"] == issue["field_id"]), {})
         if issue["field_id"] not in plan and field:  # a field that appeared after planning (no replan ran)
             category = classify_field(field["field_id"], field.get("label", ""), field.get("type", "text"), field.get("help_text"))
             plan[issue["field_id"]] = {

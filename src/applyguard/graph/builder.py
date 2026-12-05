@@ -24,6 +24,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import structlog
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
@@ -253,7 +254,7 @@ class ApplicationWorkflow:
     async def _run(self, app_id: str, graph_input: Any) -> dict:
         async with AsyncSqliteSaver.from_conn_string(str(self.db.checkpoint_path)) as saver:
             graph = self.graph.compile(checkpointer=saver)
-            config = {"configurable": {"thread_id": app_id}, "recursion_limit": 120}
+            config: RunnableConfig = {"configurable": {"thread_id": app_id}, "recursion_limit": 120}
             try:
                 return await graph.ainvoke(graph_input, config)
             except ApplyGuardError as exc:

@@ -41,7 +41,8 @@ def check_resume(path: Path, profile: Profile) -> GuardrailDecision:
     if lines and lines[0] != facts.get("full_name"):
         problems.append("first line must be the candidate name")
     contact = lines[1] if len(lines) > 1 else ""
-    if not EMAIL.search(contact) or facts.get("email") not in contact:
+    email = facts.get("email")
+    if not EMAIL.search(contact) or not email or email not in contact:
         problems.append("contact line must contain the profile email")
     if "phone_e164" in facts and not PHONE.search(contact):
         problems.append("contact line must contain a phone number")

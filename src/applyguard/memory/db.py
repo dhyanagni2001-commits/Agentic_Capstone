@@ -172,7 +172,7 @@ class Database:
         job_url: str,
         task_json: str,
         payload_json: str,
-        digest: str,
+        digest: str | None,
         injection_json: str,
         confirm_duplicate: bool,
         status: str = "running",

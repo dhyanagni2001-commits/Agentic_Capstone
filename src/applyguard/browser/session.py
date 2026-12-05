@@ -43,7 +43,10 @@ class PlaywrightDriver:
         self.blocked: list[dict[str, str]] = []
         self.hostile: str | None = None  # set when the page itself tries an unapproved state-changing request
         self.requests: list[dict[str, str]] = []
-        self._pw = self._browser = self._context = self.page = None
+        self._pw: Any = None
+        self._browser: Any = None
+        self._context: Any = None
+        self.page: Any = None
 
     async def start(self) -> None:
         from playwright.async_api import async_playwright
