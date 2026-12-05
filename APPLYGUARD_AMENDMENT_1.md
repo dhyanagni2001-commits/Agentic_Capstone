@@ -1,5 +1,7 @@
 # ApplyGuard Spec Amendment 1 (v3 to v5)
 
+> **Status (2026-12-05):** Section 25 (Telegram, scheduler, nightly digest, E180–E196) is **parked** by decision: it is not part of the CSCI 599 rubric. Part A items that apply to the existing agent are done or noted in `AGENT_WORKLOG.md`.
+
 **Applies to:** `APPLYGUARD_BUILD_SPEC.md` v3, the version that already has Sections 0 to 24 and that the existing code was built from.
 **Date:** 2026-11-27
 **Audience:** the coding agent working in the existing repo.

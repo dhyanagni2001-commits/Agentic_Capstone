@@ -6,7 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.mock
-    ports: ["9000:9000"]
+    ports: ["${ATS_PORT:-9000}:9000"]  # host port is configurable; inside Docker the agent always uses mock-ats:9000
     environment:
       APP_ENV: ${MOCK_APP_ENV:-dev}
     volumes: ["mockdata:/app/data"]
@@ -17,7 +17,7 @@ services:
       retries: 10
   agent:
     build: .
-    ports: ["8000:8000"]
+    ports: ["${AGENT_PORT:-8000}:8000"]
     env_file: [{path: .env, required: false}]
     environment:
       APP_ENV: ${APP_ENV:-dev}

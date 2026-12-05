@@ -55,12 +55,15 @@ Limit: 10 applications per hour.
 | `docker compose restart agent` | Restart the agent (shows that pending approvals survive) |
 | `docker compose down` | Stop everything, keep the data |
 | `docker compose down -v` | Stop everything and **delete** all data and memory (fresh start) |
+| `AGENT_PORT=8100 ATS_PORT=9100 docker compose up -d` | Use other ports if 8000/9000 are taken (job URLs inside the app stay `mock-ats:9000`) |
+
+The dashboard also has a **Pause agent** button: while paused, no new application starts and nothing is submitted. Click **Resume** to continue.
 
 ## 5. Optional: tests and evals (not needed for the demo)
 
 ```bash
 make install       # once: Python deps + browser
-make test          # 490 automated tests, about 30 seconds
+make test          # 515 automated tests, about 30 seconds
 make adversarial   # the 5 attacks, guardrails off vs on (needs `make mock` running in another terminal)
 ```
 

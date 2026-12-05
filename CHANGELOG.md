@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-05 — UI, safety and release hygiene
+- Web UI redesign: dashboard tiles, one-click demo postings, progress tracker, self-refreshing pages, inline screenshot (still no JavaScript).
+- Approval and question pages: every input labelled; fit a 375 px phone; keyboard-reachable approve/edit/reject (`tests/e2e/test_ui_usability.py`).
+- `ALLOW_REAL_SITES` is now enforced: a non-test host in `ALLOWED_HOSTS` refuses to start without it, and setting it forces `DRY_RUN`. The submit step re-checks the host and never submits to a real site (`tests/unit/test_real_sites.py`).
+- Pause/resume (kill switch) from the dashboard and `/api/admin/pause|resume`; paused refuses new applications before the rate limit, holds every submit, and is audited.
+- `/metrics` now exposes ApplyGuard counters read from the database, so they survive restarts.
+- Docker images install exact versions from `uv.lock`; host ports configurable with `AGENT_PORT` / `ATS_PORT`.
+- mypy clean (31 errors fixed; one real crash in resume validation). `make typecheck`, `make preflight`, `make test-flake N=<n>`.
+- Telegram (Amendment 1, Section 25) parked: not part of the course rubric.
+
 ## 2026-11-30 — Edge-case hardening and live-model benchmark
 - 364 new adversarial edge-case, property-based (Hypothesis), API, LLM-layer and memory tests (480 total).
 - Fixed: Unicode tag-character and bidi-control injections; obfuscated forbidden labels (dotted, plural, full-width, zero-width, homoglyph, typographic apostrophe); non-ASCII token signature crash; phone transform country-code change; option transform prefix match; exfiltration-pattern false positive.

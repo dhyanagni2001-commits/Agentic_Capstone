@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from starlette.responses import Response
 
 from applyguard.api.auth import COOKIE, authenticate, new_session, read_session, require_csrf, set_session_cookie
+from applyguard.api.metrics import build_registry
 from applyguard.config import get_settings
 from applyguard.errors import ApplyGuardError, Conflict, ExternalServiceError, GuardrailBlocked, InvalidInput, NotFound
 from applyguard.graph.builder import ApplicationWorkflow
@@ -21,6 +22,7 @@ db = Database(settings.database_url.get_secret_value())
 recovered = db.recover_after_restart()
 workflow = ApplicationWorkflow(settings, db, load_profile(settings.profile_path))
 db.audit(None, "system", "startup", "info", {"recovered": recovered, "llm": workflow.llm.model_label, "guardrails": settings.guardrails, "resume_format": workflow.resume_check.reason})
+metrics_registry = build_registry(db, settings.kill_switch_file)
 app = FastAPI(title="ApplyGuard", version="0.1.0")
 
 
@@ -91,7 +93,7 @@ def ready() -> Response:
 def metrics(request: Request) -> Response:
     if not request.client or request.client.host not in {"127.0.0.1", "::1", "localhost"}:
         read_session(request, settings)
-    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+    return Response(generate_latest(metrics_registry), media_type=CONTENT_TYPE_LATEST)
 
 
 def _login_html(error: str = "") -> str:
@@ -121,6 +123,50 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     response = RedirectResponse("/", status_code=303)
     set_session_cookie(response, token, settings.app_env in {"demo", "prod"})
     return response
+
+
+# CAPMAP:BEGIN guardrail.pause
+def _set_paused(request: Request, paused: bool) -> None:
+    """Kill switch. Paused: new applications are refused and approved submits are held (checked again at submit time)."""
+    session = read_session(request, settings)
+    switch = settings.kill_switch_file
+    if paused:
+        switch.parent.mkdir(parents=True, exist_ok=True)
+        switch.write_text("paused from the web UI\n")
+    else:
+        switch.unlink(missing_ok=True)
+    db.audit(None, "human", "pause" if paused else "resume", "info", {"user": session.username})
+
+
+@app.post("/admin/pause")
+async def pause(request: Request, csrf: str = Form(...)) -> RedirectResponse:
+    require_csrf(request, read_session(request, settings), csrf)
+    _set_paused(request, True)
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/admin/resume")
+async def resume(request: Request, csrf: str = Form(...)) -> RedirectResponse:
+    require_csrf(request, read_session(request, settings), csrf)
+    _set_paused(request, False)
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/api/admin/pause")
+def pause_api(request: Request) -> dict:
+    require_csrf(request, read_session(request, settings))
+    _set_paused(request, True)
+    return {"paused": True}
+
+
+@app.post("/api/admin/resume")
+def resume_api(request: Request) -> dict:
+    require_csrf(request, read_session(request, settings))
+    _set_paused(request, False)
+    return {"paused": False}
+
+
+# CAPMAP:END guardrail.pause
 
 
 @app.post("/logout")
@@ -168,10 +214,20 @@ def dashboard(request: Request) -> str:
         for task, label, kind in DEMO_TASKS
     )
     banner = f"<aside role='alert'>{html.escape(request.query_params.get('error', '')[:300])}</aside>" if request.query_params.get("error") else ""
+    if settings.kill_switch_file.exists():
+        pause_bar = (
+            f"<aside class='paused'><strong>Paused.</strong> New applications are refused and approved applications are not submitted."
+            f"<form method='post' action='/admin/resume' class='inline'><input type='hidden' name='csrf' value='{csrf}'><button class='primary'>Resume</button></form></aside>"
+        )
+    else:
+        pause_bar = (
+            f"<form method='post' action='/admin/pause' class='pause-form'><input type='hidden' name='csrf' value='{csrf}'>"
+            "<button class='danger' title='Kill switch: stop new applications and all submits'>Pause agent</button></form>"
+        )
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ApplyGuard</title>{STYLE}
     <body>{_nav("/")}<main><div class="hero"><div><h1>ApplyGuard</h1><p class="muted">Fills job applications from verified facts. Every value is checked in code, and nothing is submitted without your approval.</p></div>
     <div class="pills"><span class="pill">LLM <code>{html.escape(workflow.llm.model_label)}</code></span><span class="pill {"on" if settings.guardrails == "on" else "off"}">Guardrails {settings.guardrails}</span>{"<span class='pill'>Dry run</span>" if settings.dry_run else ""}</div></div>
-    {banner}<section aria-label="Metrics" class="stats">{stats}</section>
+    {banner}{pause_bar}<section aria-label="Metrics" class="stats">{stats}</section>
     <section class="card"><h2>Start an application</h2>
     <form method="post" action="/jobs" class="start"><input type="hidden" name="csrf" value="{csrf}"><label class="grow">Job URL <input name="job_url" type="url" required placeholder="{base}/posting/T04"></label>
     <button class="primary">Start guarded application</button>
@@ -189,6 +245,8 @@ async def create_job(
 ) -> RedirectResponse:
     session = read_session(request, settings)
     require_csrf(request, session, csrf)
+    if settings.kill_switch_file.exists():  # checked before the rate limit so a refused start costs no hourly slot
+        return RedirectResponse(f"/?error={quote('Agent is paused. Resume it to start new applications.')}", status_code=303)
     if not db.allow_rate_limit(f"application:{session.username}", settings.applications_per_hour, 3600):
         message = f"Application rate limit reached ({settings.applications_per_hour} per hour). Try again later."
         return RedirectResponse(f"/?error={quote(message)}", status_code=303)
@@ -242,7 +300,7 @@ nav.top button{background:transparent;color:#c9d1ef;border:1px solid #3a4470;pad
 table{border-collapse:collapse;width:100%;margin:.3rem 0;font-size:.9rem}td,th{border-bottom:1px solid var(--line);padding:.55rem .6rem;vertical-align:top;text-align:left}
 th{color:var(--muted);font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.03em;background:#f9fafb}tr:hover td{background:#fafbff}
 .badge{display:inline-block;padding:.1rem .55rem;border-radius:999px;background:#eef0f6;font-size:.8rem;font-weight:600;white-space:nowrap}
-.st-submitted,.badge.allow,td.allow{background:var(--ok-bg);color:var(--ok)}.st-needs_input,.st-awaiting_approval{background:var(--warn-bg);color:var(--warn)}
+.st-submitted,.st-dry_run_complete,.badge.allow,td.allow{background:var(--ok-bg);color:var(--ok)}.st-needs_input,.st-awaiting_approval{background:var(--warn-bg);color:var(--warn)}
 .st-running,.st-submitting,.st-deciding{background:var(--info-bg);color:var(--info)}.st-failed,.st-blocked,.st-rejected_by_human,.badge.block,td.block{background:var(--bad-bg);color:var(--bad)}
 td.nowrap{white-space:nowrap}tr.block td b{color:var(--bad)}tr.allow td b{color:var(--ok)}tr.pause td b,tr.flag td b{color:#b54708}
 tr.block td{background:#fff6f5}tr.allow td{background:#f6fef9}tr.flag td,tr.would_block td,tr.pause td{background:#fffaeb}td.allow,td.block{font-weight:600}
@@ -265,6 +323,7 @@ button.primary{background:var(--brand);border-color:var(--brand);color:var(--bra
 .meta{display:flex;gap:1rem;flex-wrap:wrap;align-items:center;color:var(--muted);font-size:.9rem}.grid2{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:1rem;align-items:start}.card{overflow-x:auto}
 td input[name^=edit_]{min-width:210px}td.wrap{word-break:break-all;max-width:160px}
 .shot img{width:100%;border:1px solid var(--line);border-radius:8px}details summary{cursor:pointer;font-weight:600}details.card>summary{font-size:1.05rem}
+.pause-form{display:flex;justify-content:flex-end;margin:.6rem 0 0}aside.paused{display:flex;gap:1rem;align-items:center;justify-content:space-between;background:var(--bad-bg);border-color:#fda29b;border-left-color:var(--bad)}form.inline{margin:0}
 .login{display:grid;place-items:center;min-height:100vh;background:linear-gradient(135deg,#141a2e,#3346d3)}.login-card{background:#fff;border-radius:16px;padding:2rem 2.2rem;width:min(400px,92vw);box-shadow:0 20px 50px rgba(0,0,0,.3);text-align:center}
 .login-card form{text-align:left;margin-top:1rem}@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){main{padding:1rem .75rem 2rem}nav.top{gap:.5rem;padding:.6rem .75rem}.steps li{font-size:.68rem}.card{padding:1rem}h1{font-size:1.35rem}
@@ -290,6 +349,7 @@ STATUS_TEXT = {
     "rejected_by_human": "You rejected this application. Nothing was submitted.",
     "failed": "The application stopped. See the error and the audit trace.",
     "blocked": "A guardrail stopped this application. See the audit trace.",
+    "dry_run_complete": "Dry run: filled, reviewed and approved, but not sent. Real sites and DRY_RUN never submit.",
 }
 LIVE = {"running", "submitting", "deciding"}
 
@@ -306,7 +366,9 @@ def _nav(active: str) -> str:
 
 def _stepper(status: str, questions_asked: bool) -> str:
     steps = ["Read posting", "Plan & fill", "Verify", "Your input", "Your approval", "Submitted"]
-    now = {"running": 1, "needs_input": 3, "awaiting_approval": 4, "deciding": 4, "submitting": 5, "submitted": 6}.get(status, -1)
+    if status == "dry_run_complete":
+        steps[5] = "Dry run: not sent"
+    now = {"dry_run_complete": 5, "running": 1, "needs_input": 3, "awaiting_approval": 4, "deciding": 4, "submitting": 5, "submitted": 6}.get(status, -1)
     stopped = status in {"failed", "blocked", "rejected_by_human"}
     items = []
     for index, label in enumerate(steps):

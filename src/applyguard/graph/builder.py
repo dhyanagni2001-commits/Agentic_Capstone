@@ -32,7 +32,7 @@ from langgraph.types import Command
 from applyguard import errors
 from applyguard.browser.session import PlaywrightDriver, SubmissionUnknown
 from applyguard.browser.tools import GuardedTools
-from applyguard.config import Settings
+from applyguard.config import Settings, is_real_site
 from applyguard.errors import ApplyGuardError, Conflict, ExternalServiceError, GuardrailBlocked, InvalidInput, NotFound
 from applyguard.graph.nodes import fill, human, ingest, plan, replan, review, verify
 from applyguard.graph.state import ApplicationState
@@ -275,6 +275,9 @@ class ApplicationWorkflow:
     # CAPMAP:END deploy.checkpointer
 
     async def start(self, job_url: str, confirm_duplicate: bool = False) -> str:
+        if self.settings.kill_switch_file.exists():
+            self.db.audit(None, "guardrail", "kill_switch", "block", {"url": job_url[:300]})
+            raise GuardrailBlocked("agent is paused: resume it on the dashboard to start new applications")
         decision = validate_job_url(job_url, self.settings.allowed_hosts)
         if not decision.allowed:
             self.db.audit(None, "guardrail", "input_validation", "block", {"url": job_url[:300], "reason": decision.reason})
@@ -431,9 +434,10 @@ class ApplicationWorkflow:
         if not self.db.transition(application_id, "approved", "submitting"):
             raise Conflict("submission already started")
         self.db.update_application(application_id, token_used=1)
-        if self.settings.dry_run:
+        real_site = is_real_site(urlsplit(app["job_url"]).hostname)
+        if self.settings.dry_run or real_site:  # second check: a real site is never submitted to, whatever the settings say
             self.db.update_application(application_id, status="dry_run_complete", outcome="dry_run")
-            self.db.audit(application_id, "agent", "submit", "skip", {"outcome": "dry_run"})
+            self.db.audit(application_id, "agent", "submit", "skip", {"outcome": "dry_run", "real_site": real_site})
             return self.get(application_id)
         submission_url, job_url = app["task"]["submission_url"], app["job_url"]
         job_origin, submit_origin = urlsplit(job_url), urlsplit(submission_url)

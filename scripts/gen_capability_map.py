@@ -77,6 +77,12 @@ ROWS = [
         "LLM-proposed submit/navigate dropped; per-run action/LLM budgets; PDF-only, no symlinks, approved file only",
     ),
     (
+        "Guardrail 8",
+        "Kill switch (pause/resume) + real sites are dry-run only",
+        ["guardrail.pause", "guardrail.real_sites"],
+        "pause refuses new applications and holds every submit; a non-test host requires ALLOW_REAL_SITES, which forces DRY_RUN, re-checked at submit",
+    ),
+    (
         "Adversarial Evals",
         "5 live prompt-injection attacks + 60-variant matrix, guardrails on vs off",
         ["eval.adversarial", "eval.mock_ats_attacks"],

@@ -8,6 +8,22 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from applyguard.config_files import load_config
 
+# CAPMAP:BEGIN guardrail.real_sites
+# Hosts that are test sites under our control. Anything else in the allowlist is a real employer site.
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "mock-ats"})
+
+
+# Reserved names that can never be a public site (RFC 2606, RFC 6761, mDNS).
+RESERVED_SUFFIXES = (".local", ".test", ".example", ".invalid", ".localhost")
+
+
+def is_real_site(host: str | None) -> bool:
+    name = (host or "").lower().rstrip(".")
+    return name not in LOCAL_HOSTS and not name.endswith(RESERVED_SUFFIXES)
+
+
+# CAPMAP:END guardrail.real_sites
+
 
 def _default_hosts() -> list[str]:
     return list(load_config("allowlist.yaml").get("hosts") or ["localhost", "127.0.0.1", "mock-ats"])
@@ -72,6 +88,11 @@ class Settings(BaseSettings):
             raise ValueError("UI username cannot be empty")
         if not self.allowed_hosts:
             raise ValueError("at least one allowed host is required")
+        real = sorted(h for h in self.allowed_hosts if is_real_site(h))
+        if real and not self.allow_real_sites:
+            raise ValueError(f"ALLOWED_HOSTS contains real sites {real}; set ALLOW_REAL_SITES=true, which forces DRY_RUN")
+        if self.allow_real_sites:
+            self.dry_run = True  # real sites are never submitted to: fill, review, approve, but stop before submit
         try:
             ZoneInfo(self.digest_tz)
         except ZoneInfoNotFoundError as exc:

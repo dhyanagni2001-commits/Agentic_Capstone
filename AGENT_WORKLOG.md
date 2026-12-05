@@ -175,3 +175,9 @@ This workspace is not a Git repository, so the required commit SHA for each item
 - `mypy src`: 31 errors fixed, now clean. One was a real bug: `resume/validate.py` would raise `TypeError` if the profile had no email.
 - **Correction:** the A7 entry above said `make test-flake` was implemented, but the Makefile had no such target. It exists now (`make test-flake N=3`: 3/3 green, 9 e2e tests each), together with `make typecheck` and `make preflight` (lint, mypy, tests, capability-map check, compose config).
 - Capability map regenerated after the UI edits moved line numbers.
+- Amendment 1 follow-ups done the same day: `ALLOW_REAL_SITES` enforced (config refuses a real host without it and forces `DRY_RUN`; submit re-checks), pause/resume API and dashboard button, ApplyGuard counters on `/metrics`, Docker builds from `uv.lock` (versions verified in the image), configurable host ports.
+
+## Parked ideas
+
+- Telegram nightly digest, mobile approvals and scheduler (Amendment 1, Section 25), plus E180–E196 and `make digest-preview`: parked by Dhyan on 2026-12-05. Not in the course rubric; the web approval page works on a phone instead.
+- `make golden`, `make test-live`, N3 calibration sweep, N4 replay: not built. No placeholder targets were added for them.
