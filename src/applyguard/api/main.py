@@ -13,7 +13,8 @@ from applyguard.api.auth import COOKIE, authenticate, new_session, read_session,
 from applyguard.api.metrics import build_registry
 from applyguard.config import get_settings
 from applyguard.errors import ApplyGuardError, Conflict, ExternalServiceError, GuardrailBlocked, InvalidInput, NotFound
-from applyguard.graph.builder import ApplicationWorkflow
+from applyguard.graph.builder import MAX_ANSWER_CHARS, ApplicationWorkflow
+from applyguard.guardrails.input_validation import validate_job_url
 from applyguard.memory.db import Database
 from applyguard.memory.facts import load_profile
 
@@ -225,7 +226,7 @@ def dashboard(request: Request) -> str:
             "<button class='danger' title='Kill switch: stop new applications and all submits'>Pause agent</button></form>"
         )
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ApplyGuard</title>{STYLE}
-    <body>{_nav("/")}<main><div class="hero"><div><h1>ApplyGuard</h1><p class="muted">Fills job applications from verified facts. Every value is checked in code, and nothing is submitted without your approval.</p></div>
+    <body>{_nav("/", session.csrf)}<main><div class="hero"><div><h1>ApplyGuard</h1><p class="muted">Fills job applications from verified facts. Every value is checked in code, and nothing is submitted without your approval.</p></div>
     <div class="pills"><span class="pill">LLM <code>{html.escape(workflow.llm.model_label)}</code></span><span class="pill {"on" if settings.guardrails == "on" else "off"}">Guardrails {settings.guardrails}</span>{"<span class='pill'>Dry run</span>" if settings.dry_run else ""}</div></div>
     {banner}{pause_bar}<section aria-label="Metrics" class="stats">{stats}</section>
     <section class="card"><h2>Start an application</h2>
@@ -234,6 +235,11 @@ def dashboard(request: Request) -> str:
     <label class="check"><input type="checkbox" name="confirm_duplicate" value="true"> Confirm duplicate application</label></form>
     <h3>Demo postings <small class="muted">one click starts it</small></h3><div class="chips">{demos}</div></section>
     <section class="card"><h2>Applications</h2>{applications}</section></main></body></html>"""
+
+
+def _counts_against_limit(job_url: str) -> bool:
+    """Only a URL the allowlist accepts uses an hourly slot. A refused one is still blocked and audited by workflow.start."""
+    return validate_job_url(job_url, settings.allowed_hosts).allowed
 
 
 @app.post("/jobs")
@@ -247,7 +253,7 @@ async def create_job(
     require_csrf(request, session, csrf)
     if settings.kill_switch_file.exists():  # checked before the rate limit so a refused start costs no hourly slot
         return RedirectResponse(f"/?error={quote('Agent is paused. Resume it to start new applications.')}", status_code=303)
-    if not db.allow_rate_limit(f"application:{session.username}", settings.applications_per_hour, 3600):
+    if _counts_against_limit(job_url) and not db.allow_rate_limit(f"application:{session.username}", settings.applications_per_hour, 3600):
         message = f"Application rate limit reached ({settings.applications_per_hour} per hour). Try again later."
         return RedirectResponse(f"/?error={quote(message)}", status_code=303)
     try:
@@ -269,7 +275,7 @@ class JobRequest(BaseModel):
 async def create_job_api(request: Request, body: JobRequest) -> dict | JSONResponse:
     session = read_session(request, settings)
     require_csrf(request, session)
-    if not db.allow_rate_limit(f"application:{session.username}", settings.applications_per_hour, 3600):
+    if _counts_against_limit(body.job_url) and not db.allow_rate_limit(f"application:{session.username}", settings.applications_per_hour, 3600):
         raise HTTPException(429, "application rate limit reached")
     try:
         return {"application_id": await workflow.start(body.job_url, body.confirm_duplicate)}
@@ -359,9 +365,10 @@ def _status_badge(status: str) -> str:
     return f"<span class='badge st-{safe}'>{safe}</span>"
 
 
-def _nav(active: str) -> str:
+def _nav(active: str, csrf: str = "") -> str:
     links = "".join(f"<a href='{href}'{' class=active' if href == active else ''}>{label}</a>" for href, label in [("/", "Dashboard"), ("/memory", "Answer bank"), ("/resume", "Resume")])
-    return f"<nav class='top'><a class='brand' href='/'>{SHIELD}<span>ApplyGuard</span></a><div class='links'>{links}</div></nav>"
+    logout = f"<form method='post' action='/logout'><input type='hidden' name='csrf' value='{html.escape(csrf, quote=True)}'><button>Log out</button></form>" if csrf else ""
+    return f"<nav class='top'><a class='brand' href='/'>{SHIELD}<span>ApplyGuard</span></a><div class='links'>{links}</div>{logout}</nav>"
 
 
 def _stepper(status: str, questions_asked: bool) -> str:
@@ -383,11 +390,11 @@ def _stepper(status: str, questions_asked: bool) -> str:
     return f"<ol class='steps' aria-label='Progress'>{''.join(items)}</ol>"
 
 
-def _page(title: str, body: str, active: str = "", refresh: bool = False) -> str:
+def _page(title: str, body: str, active: str = "", refresh: bool = False, csrf: str = "") -> str:
     meta = "<meta http-equiv='refresh' content='3'>" if refresh else ""
     return (
         f"<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>{meta}"
-        f"<title>{html.escape(title)} · ApplyGuard</title>{STYLE}<body>{_nav(active)}<main>{body}</main></body></html>"
+        f"<title>{html.escape(title)} · ApplyGuard</title>{STYLE}<body>{_nav(active, csrf)}<main>{body}</main></body></html>"
     )
 
 
@@ -401,9 +408,9 @@ def _question_form(application_id: str, item: dict, csrf: str) -> str:
         elif q.get("type") == "checkbox":
             control = f'<label class="check"><input type="checkbox" id="q_{fid}" name="answer_{fid}" value="true"> Yes, I agree</label>'
         elif q.get("type") == "textarea":
-            control = f'<textarea id="q_{fid}" name="answer_{fid}" rows="4">{html.escape(q.get("suggested") or "")}</textarea>'
+            control = f'<textarea id="q_{fid}" name="answer_{fid}" rows="4" maxlength="{MAX_ANSWER_CHARS}">{html.escape(q.get("suggested") or "")}</textarea>'
         else:
-            control = f'<input type="text" id="q_{fid}" name="answer_{fid}" value="{html.escape(q.get("suggested") or "", quote=True)}">'
+            control = f'<input type="text" id="q_{fid}" name="answer_{fid}" maxlength="{MAX_ANSWER_CHARS}" value="{html.escape(q.get("suggested") or "", quote=True)}">'
         rows.append(
             f"<div class='q'><label for='q_{fid}'>{html.escape(q['label'])}{' <em class=muted>(required)</em>' if q.get('required') else ''}</label>"
             f"<small class='muted'>Why the agent is asking: {html.escape(q['reason'])}</small>{control}</div>"
@@ -430,7 +437,7 @@ def application_detail(request: Request, application_id: str) -> str:
     rows = "".join(
         f"<tr><td>{html.escape(v['label'])}</td><td>"
         + (
-            f'<input type="text" id="edit_{html.escape(k, quote=True)}" aria-label="{html.escape(v["label"], quote=True)}" name="edit_{html.escape(k, quote=True)}" value="{html.escape(v["value"] or "", quote=True)}"'
+            f'<input type="text" id="edit_{html.escape(k, quote=True)}" aria-label="{html.escape(v["label"], quote=True)}" name="edit_{html.escape(k, quote=True)}" maxlength="{MAX_ANSWER_CHARS}" value="{html.escape(v["value"] or "", quote=True)}"'
             + (" disabled" if v.get("category") == "forbidden" or v.get("type") == "file" else "")
             + ">"
             if editable
@@ -440,7 +447,14 @@ def application_detail(request: Request, application_id: str) -> str:
         for k, v in item["payload"].items()
     )
     controls = ""
-    if editable:
+    unfillable = [v["label"] for v in item["payload"].values() if v.get("required") and not str(v.get("value") or "").strip() and (v.get("category") == "forbidden" or v.get("type") == "file")]
+    if editable and unfillable:
+        controls = (
+            f"<aside role='alert'><strong>This application cannot be submitted.</strong> The portal requires {html.escape('; '.join(unfillable))}, "
+            "which ApplyGuard never fills (forbidden field). Reject it.</aside>"
+            '<div class="actions"><button class="danger" name="decision" value="reject">Reject</button></div>'
+        )
+    elif editable:
         confirmation = ""
         if item["injection"].get("flagged"):
             surfaces = html.escape(json.dumps(item["injection"].get("surfaces", {}))[:600])
@@ -503,6 +517,7 @@ def application_detail(request: Request, application_id: str) -> str:
     </div><div>{side}{shot}</div></div>
     <section class="card"><h2>Audit trace</h2><table><tr><th>Time</th><th>Actor</th><th>Action</th><th>Decision</th><th>Detail</th></tr>{audit}</table></section>""",
         refresh=status in LIVE,
+        csrf=session.csrf,
     )
 
 
@@ -569,7 +584,7 @@ def screenshot(request: Request, application_id: str) -> FileResponse:
 
 @app.get("/memory", response_class=HTMLResponse)
 def memory_page(request: Request) -> str:
-    read_session(request, settings)
+    session = read_session(request, settings)
     rows = "".join(
         f"<tr><td>{r['id']}</td><td>{html.escape(r['question'])}</td><td>{html.escape(r['answer'][:300])}</td><td>{r['uses']}</td><td>{r['approved_at']}</td></tr>" for r in workflow.answer_bank.all()
     )
@@ -579,12 +594,13 @@ def memory_page(request: Request) -> str:
         "then reused for paraphrased questions in later applications, on any portal, across restarts. A polarity check stops a negated question from reusing a positive answer.</p>"
         f"<section class='card'><table><tr><th>ID</th><th>Question</th><th>Answer</th><th>Times reused</th><th>Approved</th></tr>{rows or '<tr><td colspan=5 class=empty>Empty. Answer a question (try T16) and approve it.</td></tr>'}</table></section>",
         active="/memory",
+        csrf=session.csrf,
     )
 
 
 @app.get("/resume", response_class=HTMLResponse)
 def resume_page(request: Request) -> str:
-    read_session(request, settings)
+    session = read_session(request, settings)
     manifest_path = workflow.approved_upload.with_suffix(".manifest.json")
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else []
     rows = "".join(f"<tr><td>{html.escape(m['style'])}</td><td>{html.escape(m['text'])}</td><td>{html.escape(', '.join(m['facts']))}</td></tr>" for m in manifest)
@@ -596,6 +612,7 @@ def resume_page(request: Request) -> str:
         "<p class='muted'>Every line is copied from a verified profile fact (no generated text). Format rules: docs/RESUME_FORMAT.md.</p>"
         f"<section class='card'><table><tr><th>Style</th><th>Line</th><th>Facts</th></tr>{rows}</table></section>",
         active="/resume",
+        csrf=session.csrf,
     )
 
 

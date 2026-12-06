@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-06 — Second audit fixes
+- Log out button on every page.
+- A job URL the allowlist refuses no longer uses one of the 10 hourly application slots (it is still blocked and audited).
+- Oversized answers and edits say which field is too long and the limit; inputs carry `maxlength` (10,000).
+- When the portal requires a field ApplyGuard never fills (attack A2), the page explains it and offers only Reject instead of an Approve that cannot succeed.
+- CI now runs mypy and uploads a JUnit test report. Worklog Amendment-1 entries carry the commit `1434a57` instead of `N/A`.
+
 ## 2026-12-05 — UI, safety and release hygiene
 - Web UI redesign: dashboard tiles, one-click demo postings, progress tracker, self-refreshing pages, inline screenshot (still no JavaScript).
 - Approval and question pages: every input labelled; fit a 375 px phone; keyboard-reachable approve/edit/reject (`tests/e2e/test_ui_usability.py`).

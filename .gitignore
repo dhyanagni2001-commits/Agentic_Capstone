@@ -26,3 +26,4 @@ profile/uploads/
 .env.*
 !.env.example
 *.mp4
+reports/

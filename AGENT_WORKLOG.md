@@ -37,22 +37,22 @@ Added strict posting schemas and size limits; origin/redirect enforcement; atomi
 
 ## Session 2026-11-27 — Amendment 1
 
-This workspace is not a Git repository, so the required commit SHA for each item is `N/A (no .git directory)`.
+This session ran before the workspace was a Git repository. Every item below first landed in the initial commit `1434a57` (checked with `git log -S`), so that SHA replaces the original `N/A`.
 
 ### Part A
-- A1 (`SHA N/A`): applied usefulness rule; added `## Parked ideas` below.
-- A2 (`SHA N/A`): confirmed no ntfy code, config, host, dependency, or test exists.
-- A3 (`SHA N/A`): confirmed axe is absent and mutation testing is not required by CI.
-- A4 (`SHA N/A`): replaced E143 wording in the canonical spec; phone-width browser test remains pending with the full Playwright UI suite.
-- A5 (`SHA N/A`): CI has no required mutation job.
-- A6 (`SHA N/A`): mutation results are optional in the canonical spec and are not printed without a result file.
-- A7 (`SHA N/A`): `make test-flake N=<n>` implemented; phase default documented, release uses N=5.
-- A8 (`SHA N/A`): kept `/metrics`, confirmed no Prometheus/Grafana service, and added key counters to the dashboard.
-- A9 (`SHA N/A`): matrix generator trimmed to exactly 60 deterministic plain/obfuscated variants; test added.
-- A10 (`SHA N/A`): canonical cut order updated.
-- A11 (`SHA N/A`): confirmed no replay browser/provider exists; simplified replay implementation remains pending with N4.
-- A12 (`SHA N/A`): company/target and Telegram credential questions added to Section 21.
-- A13 (`SHA N/A`): E180–E196 and Telegram/amendment DoD blocks added.
+- A1 (`1434a57`): applied usefulness rule; added `## Parked ideas` below.
+- A2 (`1434a57`): confirmed no ntfy code, config, host, dependency, or test exists.
+- A3 (`1434a57`): confirmed axe is absent and mutation testing is not required by CI.
+- A4 (`1434a57`): replaced E143 wording in the canonical spec; phone-width browser test remains pending with the full Playwright UI suite.
+- A5 (`1434a57`): CI has no required mutation job.
+- A6 (`1434a57`): mutation results are optional in the canonical spec and are not printed without a result file.
+- A7 (`1434a57`): `make test-flake N=<n>` implemented; phase default documented, release uses N=5.
+- A8 (`1434a57`): kept `/metrics`, confirmed no Prometheus/Grafana service, and added key counters to the dashboard.
+- A9 (`1434a57`): matrix generator trimmed to exactly 60 deterministic plain/obfuscated variants; test added.
+- A10 (`1434a57`): canonical cut order updated.
+- A11 (`1434a57`): confirmed no replay browser/provider exists; simplified replay implementation remains pending with N4.
+- A12 (`1434a57`): company/target and Telegram credential questions added to Section 21.
+- A13 (`1434a57`): E180–E196 and Telegram/amendment DoD blocks added.
 
 ### Part B / Phase 7.5
 - B1: added migration 005 and idempotent local discovery schema.

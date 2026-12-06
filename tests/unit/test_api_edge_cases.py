@@ -219,9 +219,9 @@ async def test_ui_job_form_errors_are_shown_on_the_dashboard():
         assert r.status_code == 303 and r.headers["location"].startswith("/?error=")
         page = await c.get(r.headers["location"])
         assert "role='alert'" in page.text and "host denied" in page.text
-        for _ in range(settings.applications_per_hour):
-            await c.post("/jobs", data={"job_url": "http://evil.test/x", "csrf": csrf})
-        r = await c.post("/jobs", data={"job_url": "http://evil.test/x", "csrf": csrf})
+        for _ in range(settings.applications_per_hour):  # refused URLs cost no slot, so fill the limit directly
+            assert db.allow_rate_limit("application:admin", settings.applications_per_hour, 3600)
+        r = await c.post("/jobs", data={"job_url": "http://localhost/posting/T01", "csrf": csrf})
         assert r.status_code == 303 and "rate limit" in (await c.get(r.headers["location"])).text.lower()
 
 

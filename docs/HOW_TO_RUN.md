@@ -63,7 +63,7 @@ The dashboard also has a **Pause agent** button: while paused, no new applicatio
 
 ```bash
 make install       # once: Python deps + browser
-make test          # 515 automated tests, about 30 seconds
+make test          # 520 automated tests, about 30 seconds
 make adversarial   # the 5 attacks, guardrails off vs on (needs `make mock` running in another terminal)
 ```
 

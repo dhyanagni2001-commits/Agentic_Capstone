@@ -47,6 +47,7 @@ from applyguard.resume.builder import build_resume, file_name
 from applyguard.resume.validate import check_resume
 
 log = structlog.get_logger("applyguard.graph")
+MAX_ANSWER_CHARS = 10_000  # per human answer or edit; the UI sets the same maxlength
 
 
 def schema_signature(task: dict[str, Any]) -> list[list[Any]]:
@@ -308,8 +309,10 @@ class ApplicationWorkflow:
             # Accepting a blank answer for a required field would only fail verify and re-ask in a loop.
             raise InvalidInput(f"an answer is required for: {'; '.join(missing)[:300]}")
         for field_id, value in answers.items():
-            if "\x00" in value or len(value) > 10_000:
-                raise InvalidInput(f"invalid value for {field_id}")
+            if "\x00" in value:
+                raise InvalidInput(f"invalid value for {asked[field_id]['label']}")
+            if len(value) > MAX_ANSWER_CHARS:
+                raise InvalidInput(f"answer for {asked[field_id]['label']} is too long ({len(value):,} characters; the limit is {MAX_ANSWER_CHARS:,})")
             decision = enforce_field(field_id, asked[field_id]["label"], value)
             if not decision.allowed:
                 self.db.audit(application_id, "guardrail", "field_policy", "block", {"field_id": field_id, "source": "human"})
@@ -379,8 +382,10 @@ class ApplicationWorkflow:
                 if sum(len(value.encode("utf-8")) for value in edits.values()) > 64_000:
                     raise InvalidInput("edits exceed 64 KB")
                 for field_id, value in edits.items():
-                    if "\x00" in value or len(value) > 10_000:
-                        raise InvalidInput(f"invalid value for {field_id}")
+                    if "\x00" in value:
+                        raise InvalidInput(f"invalid value for {payload[field_id]['label']}")
+                    if len(value) > MAX_ANSWER_CHARS:
+                        raise InvalidInput(f"value for {payload[field_id]['label']} is too long ({len(value):,} characters; the limit is {MAX_ANSWER_CHARS:,})")
                     if value == (payload[field_id]["value"] or ""):
                         continue
                     field_decision = enforce_field(field_id, payload[field_id]["label"], value)
