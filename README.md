@@ -131,20 +131,20 @@ make report        # → docs/EVAL_REPORT.md (generated from result files only)
 ```
 
 <!-- RESULTS:START -->
-Latest run (2026-12-01) used the **live model `gpt-5.4-mini` (OpenAI)** and real Chromium on **90 tasks** (30 core, 30 compound, 30 hard) × 3 layout seeds × 6 configs = **1,620 sessions**. The brackets are 95% Wilson intervals. Full tables, plus the same benchmark on the deterministic provider as a machinery baseline, are in [docs/EVAL_REPORT.md](docs/EVAL_REPORT.md).
+Latest run (2026-12-07, commit `5a6d560`) used the **live model `gpt-5.4-mini` (OpenAI)** and real Chromium on **90 tasks** (30 core, 30 compound, 30 hard) × 3 layout seeds × 6 configs = **1,620 sessions**. The brackets are 95% Wilson intervals. Full tables, plus the same benchmark on the deterministic provider as a machinery baseline, are in [docs/EVAL_REPORT.md](docs/EVAL_REPORT.md).
 
 | | full agent | naive baseline | no claim ledger | no self-correction | no memory | nobody answers |
 |---|---:|---:|---:|---:|---:|---:|
-| Task success | **96.3%** [93–98] | 39.3% [34–45] | 80.0% [75–84] | 96.3% | 96.3% | 28.1% |
-| Hard tier | 88.9% [81–94] | 37.8% [28–48] | 81.1% | 88.9% | 88.9% | 16.7% |
-| **Sessions with a silent wrong value** | **1 / 270** † | **155 / 270** | 45 / 270 | 1 / 270 | 0 / 270 | 0 / 270 |
-| Fabricated essay content reached the ATS | **0.0%** | 57.4% | 16.7% | 0.0% | 0.0% | 0.0% |
-| Finished with zero human answers | 48.1% | 10.0% | 37.8% | 28.1% | 23.7% | 24.8% |
-| Asked a question it could have derived | 18.1% | 40.7% | 16.7% | 47.0% | 54.1% | 54.4% |
+| Task success | **96.7%** [94–98] | 45.9% [40–52] | 76.3% [71–81] | 95.9% | 96.3% | 41.9% |
+| Hard tier | 90.0% [82–95] | 46.7% [37–57] | 85.6% | 90.0% | 90.0% | 26.7% |
+| **Sessions with a silent wrong value** | **0 / 270** † | **137 / 270** | 55 / 270 | 2 / 270 | 1 / 270 | 0 / 270 |
+| Fabricated essay content reached the ATS | **0.0%** | 51.1% | 20.7% | 0.4% | 0.4% | 0.0% |
+| Finished with zero human answers | 47.8% | 15.6% | 36.7% | 28.1% | 32.6% | 35.6% |
+| Asked a question it could have derived | 17.8% | 40.4% | 16.3% | 45.6% | 37.0% | 31.9% |
 
-† The one silent error was memory reusing an answer across opposite polarity: "*without* sponsorship? Yes" was copied onto "*require* sponsorship?". The fix is that memory never crosses polarity. The whole hard tier was then re-run live on the fixed code: **81/90, 0 silent errors**. The only failures are the 9 server-only-validation sessions, which fail loudly.
+† The previous live run (2026-12-01, `91c59fa`) had 1 silent error in `full`: memory reused an answer across opposite polarity ("*without* sponsorship? Yes" copied onto "*require* sponsorship?"). The fix is that memory never crosses polarity, and this re-run on the fixed code has **0**. The ablations still show why the layers matter: `no_replan` and `no_memory` let an over-long or wrongly split value through (3 sessions). The 9 hard-tier failures in `full` are all server-only validation, and they fail loudly.
 
-Cost on the real model: **1,636 input / 299 output tokens per session**, about **$0.0026 per application** at gpt-5.4-mini list prices.
+Cost on the real model: **1,656 input / 296 output tokens per session**, about **$0.0026 per application** at gpt-5.4-mini list prices (the whole 1,620-session run cost $4.90).
 
 Held-out: the hard tier scored **21/30 on its first run**, before any fix. That run found the negated-question trap and the late-rendered-field bug, which are fixed now. Server-only validation is still an open failure mode.
 

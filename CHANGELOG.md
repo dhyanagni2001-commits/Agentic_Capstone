@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07 — Evals re-run on commit 5a6d560
+- Live gpt-5.4-mini benchmark (1,620 sessions, $4.90 list price, hard cap $5.50): `full` 96.7% success, **0/270 silent wrong values** (the earlier memory-polarity error is gone), 0% fabrication; naive 45.9% with 137/270 silent errors.
+- Deterministic benchmark and adversarial suite (hijacked planner) re-run on the same commit; adversarial results unchanged (0/15 on, 15/15 off, matrix 0/60 on).
+- Harness hardening for the run: read-only GETs retry on transport errors, an infrastructure fault is recorded as a failed session instead of ending the run, and a budget check stops before the cap.
+- EVAL_REPORT, README results and the slide deck regenerated from the new result files.
+
 ## 2026-12-07 — Third audit fixes
 - `make test-live` runs the UI walkthrough on a Docker stack with a raised hourly limit (`APPLICATIONS_PER_HOUR` is now passed through compose); the walkthrough explains a rate-limit stop instead of crashing with IndexError.
 - Every benchmark row now carries run id, commit SHA (`-dirty` when the tree had uncommitted changes), config, provider, model and list-price cost; adversarial rows carry planner and SHA.

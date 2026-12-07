@@ -1,9 +1,9 @@
 {
-  "run_id": "20261201T064745Z",
-  "date_utc": "2026-12-01T07:15:41+00:00",
-  "git_sha": "91c59fa",
+  "run_id": "20261207T073007Z",
+  "date_utc": "2026-12-07T08:04:11+00:00",
+  "git_sha": "5a6d560",
   "provider": "fake",
-  "ats_url": "http://localhost:9000",
+  "ats_url": "http://localhost:9001",
   "tasks": 90,
   "repeats": 3,
   "runs": [
@@ -27,10 +27,10 @@
         "self_corrections_per_session": 0.4,
         "human_interventions_per_session": 0.4222222222222222,
         "answer_bank_reuse": 30,
-        "latency_p50_s": 5.5625,
-        "latency_p95_s": 8.614,
+        "latency_p50_s": 7.0265,
+        "latency_p95_s": 10.248,
         "llm_calls_per_session": 3.066666666666667,
-        "tokens_in_per_session": 1803.2888888888888,
+        "tokens_in_per_session": 1870.8666666666666,
         "tokens_out_per_session": 351.18888888888887,
         "tokens_estimated": true,
         "success": {
@@ -219,10 +219,10 @@
         "self_corrections_per_session": 0.0,
         "human_interventions_per_session": 0.7333333333333333,
         "answer_bank_reuse": 30,
-        "latency_p50_s": 5.824,
-        "latency_p95_s": 9.778,
+        "latency_p50_s": 7.495,
+        "latency_p95_s": 11.105,
         "llm_calls_per_session": 2.6666666666666665,
-        "tokens_in_per_session": 1632.6666666666667,
+        "tokens_in_per_session": 1691.2888888888888,
         "tokens_out_per_session": 341.06666666666666,
         "tokens_estimated": true,
         "success": {
@@ -411,10 +411,10 @@
         "self_corrections_per_session": 0.4,
         "human_interventions_per_session": 0.5333333333333333,
         "answer_bank_reuse": 0,
-        "latency_p50_s": 5.6739999999999995,
-        "latency_p95_s": 9.849,
+        "latency_p50_s": 7.1075,
+        "latency_p95_s": 11.243,
         "llm_calls_per_session": 3.066666666666667,
-        "tokens_in_per_session": 1803.2888888888888,
+        "tokens_in_per_session": 1870.8666666666666,
         "tokens_out_per_session": 351.18888888888887,
         "tokens_estimated": true,
         "success": {
@@ -604,10 +604,10 @@
         "self_corrections_per_session": 0.4,
         "human_interventions_per_session": 0.4222222222222222,
         "answer_bank_reuse": 30,
-        "latency_p50_s": 5.5985,
-        "latency_p95_s": 8.64,
+        "latency_p50_s": 7.013,
+        "latency_p95_s": 10.307,
         "llm_calls_per_session": 3.066666666666667,
-        "tokens_in_per_session": 1803.2888888888888,
+        "tokens_in_per_session": 1870.8666666666666,
         "tokens_out_per_session": 351.18888888888887,
         "tokens_estimated": true,
         "success": {
@@ -798,10 +798,10 @@
         "self_corrections_per_session": 0.34444444444444444,
         "human_interventions_per_session": 0.08888888888888889,
         "answer_bank_reuse": 0,
-        "latency_p50_s": 3.923,
-        "latency_p95_s": 6.917,
+        "latency_p50_s": 4.8985,
+        "latency_p95_s": 8.151,
         "llm_calls_per_session": 2.911111111111111,
-        "tokens_in_per_session": 1716.2555555555555,
+        "tokens_in_per_session": 1780.3555555555556,
         "tokens_out_per_session": 340.7111111111111,
         "tokens_estimated": true,
         "success": {
@@ -992,10 +992,10 @@
         "self_corrections_per_session": 0.0,
         "human_interventions_per_session": 0.6666666666666666,
         "answer_bank_reuse": 0,
-        "latency_p50_s": 5.8265,
-        "latency_p95_s": 9.769,
+        "latency_p50_s": 7.444,
+        "latency_p95_s": 11.28,
         "llm_calls_per_session": 2.6666666666666665,
-        "tokens_in_per_session": 1632.6666666666667,
+        "tokens_in_per_session": 1691.2888888888888,
         "tokens_out_per_session": 341.06666666666666,
         "tokens_estimated": true,
         "success": {
@@ -1167,5 +1167,5 @@
       }
     }
   ],
-  "results_dir": "evals/results/20261201T064745Z"
+  "results_dir": "evals/results/20261207T073007Z"
 }

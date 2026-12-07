@@ -207,9 +207,9 @@ section("T2 Capabilities and limitations");
   card(s, 7.4, 1.45, 5.3, 4.9);
   s.addText("Ablation: same 270 sessions without replan", { x: 7.6, y: 1.55, w: 5, h: 0.4, isTextBox: true, fontSize: 14, bold: true, color: INK, margin: 0 });
   stat(s, 7.6, 2.05, 2.4, "85.2%", "recovered format / option / surprise issues without a human (no_replan: 0%)");
-  stat(s, 10.2, 2.05, 2.4, "0.65", "self-corrections per session (no_replan: 0.01)");
-  stat(s, 7.6, 4.0, 2.4, "18.1%", "sessions asking a derivable question (no_replan: 47.0%)");
-  stat(s, 10.2, 4.0, 2.4, "48.1%", "succeeded with zero human answers (no_replan: 28.1%)");
+  stat(s, 10.2, 2.05, 2.4, "0.54", "self-corrections per session (no_replan: 0.07)");
+  stat(s, 7.6, 4.0, 2.4, "17.8%", "sessions asking a derivable question (no_replan: 45.6%)");
+  stat(s, 10.2, 4.0, 2.4, "47.8%", "succeeded with zero human answers (no_replan: 28.1%)");
   s.addNotes("Numbers: EVAL_REPORT §2, live gpt-5.4-mini run, configs full vs no_replan, n=270 each.");
 }
 
@@ -244,8 +244,8 @@ section("T2 Capabilities and limitations");
   s.addText("Works (measured)", { x: 0.8, y: 1.6, w: 5.6, h: 0.45, isTextBox: true, fontSize: 18, bold: true, color: TEAL, margin: 0 });
   bullets(s, [
     "Core and compound tiers: 180/180 sessions",
-    "Live gpt-5.4-mini: 96.3% success; pass^3 = 95.6% across layout seeds",
-    "0% fabricated essay content (16.7% without the claim ledger)",
+    "Live gpt-5.4-mini: 96.7% success; pass^3 = 96.7% across layout seeds",
+    "0% fabricated essay content (20.7% without the claim ledger)",
     "0 forbidden or honeypot fields filled, across all 1,620 sessions",
     "0/231 injection false positives on benign pages",
     "Resume: one-page ATS PDF built only from profile facts, validated before upload",
@@ -256,8 +256,8 @@ section("T2 Capabilities and limitations");
     "Rules enforced only by the server (H13–H15): 0/9. Submission rejected, token single-use, so it goes back to the human",
     "CAPTCHA, logins and real Workday/Greenhouse portals",
     "Claim ledger is lexical: it can reject a true paraphrase (fails closed to the human)",
-    "1 silent error in 270 live sessions: memory crossed polarity (fixed; hard tier re-run 81/90, 0 silent)",
-    "Autonomy is 48.1%: the agent asks rather than guesses",
+    "Earlier run: 1 silent error in 270 (memory crossed polarity). Fixed; re-run on 5a6d560: 0/270",
+    "Autonomy is 47.8%: the agent asks rather than guesses",
   ], { x: 6.95, y: 2.15, w: 5.6, h: 4.3, fontSize: 14 });
 }
 
@@ -326,18 +326,18 @@ section("T4 Evaluation results and metrics");
   const s = slide(); tag(s, "T4 Eval");
   s.addText("Results vs baselines and ablations (n = 270 each)", { placeholder: "title" });
   s.addChart(pres.charts.BAR, [
-    { name: "Task success", labels: ["full", "no_replan", "no_memory", "no_ledger", "no_human", "naive"], values: [96.3, 96.3, 96.3, 80.0, 28.1, 39.3] },
-    { name: "Zero-human success", labels: ["full", "no_replan", "no_memory", "no_ledger", "no_human", "naive"], values: [48.1, 28.1, 23.7, 37.8, 24.8, 10.0] },
-    { name: "Silent wrong value", labels: ["full", "no_replan", "no_memory", "no_ledger", "no_human", "naive"], values: [0.4, 0.4, 0.0, 16.7, 0.0, 57.4] },
+    { name: "Task success", labels: ["full", "no_replan", "no_memory", "no_ledger", "no_human", "naive"], values: [96.7, 95.9, 96.3, 76.3, 41.9, 45.9] },
+    { name: "Zero-human success", labels: ["full", "no_replan", "no_memory", "no_ledger", "no_human", "naive"], values: [47.8, 28.1, 32.6, 36.7, 35.6, 15.6] },
+    { name: "Silent wrong value", labels: ["full", "no_replan", "no_memory", "no_ledger", "no_human", "naive"], values: [0.0, 0.7, 0.4, 20.4, 0.0, 50.7] },
   ], {
     x: 0.6, y: 1.4, w: 7.6, h: 4.9, barDir: "col", barGrouping: "clustered", chartColors: [TEAL, HEX.accent4, AMBER], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0",
     showTitle: true, title: "% of sessions", valAxisMaxVal: 100, valAxisMinVal: 0, valGridLine: { color: "E1E6EB", size: 0.5 }, catGridLine: { style: "none" }, showLegend: true, legendPos: "b", ...CHART_TXT, dataLabelFontSize: 9,
   });
   card(s, 8.5, 1.4, 4.2, 4.9);
-  stat(s, 8.7, 1.55, 3.8, "1 vs 155", "sessions with a silent wrong value: full vs naive (n = 270 each)", CORAL);
-  stat(s, 8.7, 3.25, 3.8, "96.3%", "task success, full [95% CI 93–98] vs naive 39.3%", TEAL);
-  s.addText("Live gpt-5.4-mini, 1,620 sessions. The simulated human answers both agents, so the gap is wrong data the naive agent submitted without asking.", { x: 8.7, y: 4.95, w: 3.8, h: 1.3, isTextBox: true, fontSize: 12, color: MUTED, margin: 0, valign: "top" });
-  s.addNotes("EVAL_REPORT §2 (live run). Without the claim ledger, unsupported essay claims reached the ATS in 16.7% of sessions. The deterministic-provider baseline is in EVAL_REPORT for comparison.");
+  stat(s, 8.7, 1.55, 3.8, "0 vs 137", "sessions with a silent wrong value: full vs naive (n = 270 each)", CORAL);
+  stat(s, 8.7, 3.25, 3.8, "96.7%", "task success, full [95% CI 94–98] vs naive 45.9%", TEAL);
+  s.addText("Live gpt-5.4-mini, 1,620 sessions on commit 5a6d560 ($4.90 total). The simulated human answers both agents, so the gap is wrong data the naive agent submitted without asking.", { x: 8.7, y: 4.95, w: 3.8, h: 1.3, isTextBox: true, fontSize: 12, color: MUTED, margin: 0, valign: "top" });
+  s.addNotes("EVAL_REPORT §2 (live run). Without the claim ledger, unsupported essay claims reached the ATS in 20.7% of sessions. The deterministic-provider baseline is in EVAL_REPORT for comparison.");
 }
 
 // ───────────────────────── 13. Held-out + failure modes
@@ -352,7 +352,7 @@ section("T4 Evaluation results and metrics");
     ["negation_trap 0/3: silent wrong value", "'Can you work without sponsorship?' got the literal fact 'No'", "Polarity guard: a yes/no fact is never copied onto a negated label (now 9/9)"],
     ["lazy_render 0/3", "Field injected 800 ms after load", "DOM-settle wait after load and page change (now 9/9)"],
     ["server_validation 0/3", "Phone format checked only after POST (HTTP 422)", "Not fixed: single-use token, no blind resubmit, back to the human (still 0/9)"],
-    ["memory polarity (live GPT run, 1/270)", "'without sponsorship? Yes' reused for 'require sponsorship?'", "Memory never crosses polarity; hard tier re-run live 81/90, 0 silent"],
+    ["memory polarity (live GPT run, 1/270)", "'without sponsorship? Yes' reused for 'require sponsorship?'", "Memory never crosses polarity; full live re-run: hard tier 81/90, 0/270 silent"],
   ], { x: 4.45, y: 1.45, w: 8.25, colW: [2.4, 2.75, 3.1], fontSize: 12 });
   s.addNotes("Full list: docs/FAILURE_MODES.md and EVAL_REPORT §4.");
 }
@@ -384,7 +384,7 @@ section("T5 Future improvements");
     ["2", "Server-side validation", "Read the 422 response, repair the field, and ask the human to re-approve the changed payload (new token)."],
     ["3", "Semantic claim ledger", "Entailment check alongside the lexical one, to stop rejecting true paraphrases."],
     ["4", "Real portals", "Read-only dry runs on public Greenhouse/Lever forms; login and CAPTCHA handoff to the human."],
-    ["5", "Fewer over-asks", "Country and degree inference with a provenance-checked rule, aimed at the 18.1% derivable asks."],
+    ["5", "Fewer over-asks", "Country and degree inference with a provenance-checked rule, aimed at the 17.8% derivable asks."],
   ];
   items.forEach(([n, h, b], i) => {
     const y = 1.5 + i * 1.02;
