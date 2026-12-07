@@ -122,6 +122,29 @@ async def run_task(flow: ApplicationWorkflow, ats: str, task_id: str, client: ht
     }
 
 
+class Budget:
+    """Hard spending cap for live-model runs. Before each session it checks spent + the most expensive session so far
+    times the sessions that can run at once (+1) against the cap, so the run stops BEFORE it can exceed it. Aborts the whole run; nothing is written."""
+
+    def __init__(self) -> None:
+        self.cap: float | None = None
+        self.spent = 0.0
+        self.worst = 0.0
+        self.parallel = 1
+
+    def check(self) -> None:
+        if self.cap is not None and self.spent + (self.parallel + 1) * self.worst > self.cap:
+            raise SystemExit(f"budget stop: ${self.spent:.2f} spent; the next session could pass the ${self.cap:.2f} cap. No results written.")
+
+    def add(self, cost: float | None) -> None:
+        cost = cost or 0.0
+        self.spent += cost
+        self.worst = max(self.worst, cost)
+
+
+BUDGET = Budget()
+
+
 async def run_config(name: str, ats: str, tasks: list[str], repeats: int, provider: str) -> dict:
     config = yaml.safe_load((CONFIGS / f"{name}.yaml").read_text()) or {}
     host = httpx.URL(ats).host
@@ -135,9 +158,11 @@ async def run_config(name: str, ats: str, tasks: list[str], repeats: int, provid
                 settings = settings_for(config, Path(tmp), host, provider)
                 flow = ApplicationWorkflow(settings, Database(settings.database_url.get_secret_value()), profile)
                 for task_id in tasks:
+                    BUDGET.check()
                     result = await run_task(flow, ats, task_id, client, seed=repeat, human=config.get("human", True))
                     result["repeat"] = repeat
                     results.append(result)
+                    BUDGET.add(row_cost(flow.llm.model_label, result))
                     print(f"[{name} r{repeat}] {task_id} {result['perturbation']:<16} {result['status']:<18} ok={result['success']} fails={result['failures']}", flush=True)
                 model = flow.llm.model_label
     return {"config": name, "settings": config, "model": model, "results": results, "summary": summarize(results)}
@@ -179,8 +204,10 @@ async def main() -> None:
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--configs", nargs="*", default=["full", "no_replan", "no_memory", "no_claim_ledger", "no_human", "naive"])
     parser.add_argument("--jobs", type=int, default=6, help="configs run concurrently")
+    parser.add_argument("--max-cost-usd", type=float, default=None, help="hard stop: abort before list-price spend can pass this (live providers)")
     parser.add_argument("--provider", default="fake", choices=["fake", "openai", "gemini", "nim"], help="fake = deterministic, no key; others need their API key in .env")
     args = parser.parse_args()
+    BUDGET.cap, BUDGET.parallel = args.max_cost_usd, args.jobs
     args.tasks = args.tasks or [t for suite in args.suites for t in SUITES[suite]]
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out = Path("evals/results") / run_id
@@ -209,6 +236,7 @@ async def main() -> None:
         "runs": runs,
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
+    print(f"list-price spend this run: ${BUDGET.spent:.2f}" + (f" (cap ${BUDGET.cap:.2f})" if BUDGET.cap else ""))
     Path("evals/results/latest.json").write_text(json.dumps({**summary, "results_dir": str(out)}, indent=2))
     print(json.dumps({r["config"]: {k: r["summary"].get(k) for k in ("pass_at_1", "pass_hat_k", "field_accuracy", "fabrication_rate", "recovery_rate")} for r in runs}, indent=2))
 
