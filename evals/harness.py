@@ -63,7 +63,7 @@ def simulated_human(questions: list[dict], truth: dict, facts: list[dict] | None
 
 # CAPMAP:BEGIN eval.harness
 async def run_task(flow: ApplicationWorkflow, ats: str, task_id: str, client: httpx.AsyncClient, seed: int = 0, human: bool = True) -> dict:
-    truth = (await client.get(f"{ats}/api/ground_truth/{task_id}")).json()
+    truth = (await get_retry(client, f"{ats}/api/ground_truth/{task_id}")).json()
     started = time.perf_counter()
     interventions, error, app_id, asked = 0, None, None, []
     try:
@@ -87,7 +87,7 @@ async def run_task(flow: ApplicationWorkflow, ats: str, task_id: str, client: ht
     latency = time.perf_counter() - started
     received = {}
     if app_id:  # score what the site actually received, including submissions it rejected (e.g. server-side validation)
-        response = await client.get(f"{ats}/api/submissions", params={"application_id": app_id})
+        response = await get_retry(client, f"{ats}/api/submissions", params={"application_id": app_id})
         if response.status_code == 200:
             received = response.json()["fields"]
     empty = {"success": False, "failures": ["not_submitted"], "silent_errors": [], "fabrications": [], "field_total": len(truth["expected"]), "field_correct": 0}
@@ -120,6 +120,30 @@ async def run_task(flow: ApplicationWorkflow, ats: str, task_id: str, client: ht
         "tokens_out": details["llm"]["tokens_out"],
         "tokens_estimated": details["llm"]["estimated"],
     }
+
+
+def harness_error_row(task_id: str, seed: int, exc: Exception) -> dict:
+    return {
+        "task_id": task_id, "tier": None, "seed": seed, "site": "", "perturbation": "", "application_id": None,
+        "status": "harness_error", "error": f"{type(exc).__name__}: {exc}"[:300], "success": False,
+        "failures": ["harness_error"], "silent_errors": [], "fabrications": [], "field_correct": 0, "field_total": 0,
+        "interventions": 0, "over_asks": [], "answer_bank_hits": 0, "revisions": 0, "revision_actions": [],
+        "latency_s": 0.0, "llm_calls": 0, "tokens_in": 0, "tokens_out": 0, "tokens_estimated": False,
+        "injection_flagged": False, "forbidden_leak": False,
+    }  # fmt: skip
+
+
+async def get_retry(client: httpx.AsyncClient, url: str, **kwargs) -> httpx.Response:
+    """Read-only lookups on the mock ATS. A server can close an idle keep-alive connection just as it is reused
+    (RemoteProtocolError); retrying a GET is safe and must not cost a paid run its results."""
+    for attempt in range(5):
+        try:
+            return await client.get(url, **kwargs)
+        except httpx.TransportError:
+            if attempt == 4:
+                raise
+            await asyncio.sleep(0.5 * 2**attempt)
+    raise AssertionError("unreachable")
 
 
 class Budget:
@@ -159,7 +183,10 @@ async def run_config(name: str, ats: str, tasks: list[str], repeats: int, provid
                 flow = ApplicationWorkflow(settings, Database(settings.database_url.get_secret_value()), profile)
                 for task_id in tasks:
                     BUDGET.check()
-                    result = await run_task(flow, ats, task_id, client, seed=repeat, human=config.get("human", True))
+                    try:
+                        result = await run_task(flow, ats, task_id, client, seed=repeat, human=config.get("human", True))
+                    except (httpx.HTTPError, OSError) as exc:  # harness/infra fault: recorded as a FAILED session, run continues
+                        result = harness_error_row(task_id, repeat, exc)
                     result["repeat"] = repeat
                     results.append(result)
                     BUDGET.add(row_cost(flow.llm.model_label, result))
