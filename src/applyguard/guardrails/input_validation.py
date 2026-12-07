@@ -16,4 +16,4 @@ def validate_job_url(url: str, allowed_hosts: list[str]) -> GuardrailDecision:
     normalized_allowed = {host.casefold().rstrip(".") for host in allowed_hosts}
     host = parsed.hostname.casefold().rstrip(".")
     allowed = host in normalized_allowed
-    return GuardrailDecision(allowed, "input_validation", "host allowed" if allowed else "host denied")
+    return GuardrailDecision(allowed, "input_validation", "host allowed" if allowed else f"host denied: {host[:100]} is not on this app's allowlist")

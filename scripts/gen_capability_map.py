@@ -49,6 +49,12 @@ ROWS = [
         ["feature.resume_builder", "guardrail.resume_format"],
         "single-page ATS PDF, fixed section order, every line cites a profile fact; validator blocks upload if format/vocab drifts",
     ),
+    (
+        "Supporting feature",
+        "Profile import from resume/GitHub (human-approved)",
+        ["feature.profile_import"],
+        "LLM proposes facts copied from the resume; code checks each is in the resume; only facts the human ticks become the profile",
+    ),
     ("Guardrail 1", "Network/navigation allowlist + submit capability", ["guardrail.navigation"], "non-allowlisted hosts and any un-armed POST are aborted at the browser network layer"),
     (
         "Guardrail 2",

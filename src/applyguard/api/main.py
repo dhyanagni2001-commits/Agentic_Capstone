@@ -1,22 +1,28 @@
 import html
 import json
-from urllib.parse import quote
+import re
+import uuid
+from urllib.parse import quote, urlsplit
 
 import uvicorn
 from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
+from starlette.datastructures import UploadFile
 from starlette.responses import Response
 
+from applyguard import profile_import
 from applyguard.api.auth import COOKIE, authenticate, new_session, read_session, require_csrf, set_session_cookie
 from applyguard.api.metrics import build_registry
-from applyguard.config import get_settings
+from applyguard.config import get_settings, is_real_site
 from applyguard.errors import ApplyGuardError, Conflict, ExternalServiceError, GuardrailBlocked, InvalidInput, NotFound
 from applyguard.graph.builder import MAX_ANSWER_CHARS, ApplicationWorkflow
 from applyguard.guardrails.input_validation import validate_job_url
 from applyguard.memory.db import Database
 from applyguard.memory.facts import load_profile
+from applyguard.resume.builder import resume_lines
 
 settings = get_settings()
 db = Database(settings.database_url.get_secret_value())
@@ -40,6 +46,14 @@ def secure_response(response: Response) -> Response:
     return response
 
 
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, exc: HTTPException) -> Response:
+    """A logged-out browser asking for a page goes to the login form; API clients keep the JSON 401."""
+    if exc.status_code == 401 and request.method == "GET" and "text/html" in request.headers.get("accept", "") and not request.url.path.startswith("/api/"):
+        return RedirectResponse("/login", status_code=303)
+    return await http_exception_handler(request, exc)
+
+
 @app.exception_handler(ApplyGuardError)
 async def application_error(_: Request, exc: ApplyGuardError) -> Response:
     status = 409
@@ -56,8 +70,9 @@ async def application_error(_: Request, exc: ApplyGuardError) -> Response:
 
 @app.middleware("http")
 async def safety_headers(request: Request, call_next):
+    limit = UPLOAD_BODY_LIMIT if request.method == "POST" and request.url.path == "/profile/import" else 65_536
     content_length = request.headers.get("content-length")
-    if content_length and (not content_length.isdigit() or int(content_length) > 65_536):
+    if content_length and (not content_length.isdigit() or int(content_length) > limit):
         return secure_response(Response("request body too large", status_code=413))
     received = 0
     original_receive = request._receive
@@ -66,7 +81,7 @@ async def safety_headers(request: Request, call_next):
         nonlocal received
         message = await original_receive()
         received += len(message.get("body", b""))
-        if received > 65_536:
+        if received > limit:
             raise HTTPException(413, "request body too large")
         return message
 
@@ -208,6 +223,7 @@ def dashboard(request: Request) -> str:
         else "<p class='empty'>No applications yet. Paste a job URL above or use a demo button.</p>"
     )
     base = "http://mock-ats:9000" if "mock-ats" in settings.allowed_hosts else "http://localhost:9000"
+    mock_allowed = bool({"mock-ats", "localhost", "127.0.0.1"} & set(settings.allowed_hosts))
     demos = "".join(
         f"<form method='post' action='/jobs' class='chip-form'><input type='hidden' name='csrf' value='{csrf}'>"
         f"<input type='hidden' name='job_url' value='{base}/posting/{task}'><button class='chip {kind}' title='{base}/posting/{task}'>"
@@ -233,7 +249,7 @@ def dashboard(request: Request) -> str:
     <form method="post" action="/jobs" class="start"><input type="hidden" name="csrf" value="{csrf}"><label class="grow">Job URL <input name="job_url" type="url" required placeholder="{base}/posting/T04"></label>
     <button class="primary">Start guarded application</button>
     <label class="check"><input type="checkbox" name="confirm_duplicate" value="true"> Confirm duplicate application</label></form>
-    <h3>Demo postings <small class="muted">one click starts it</small></h3><div class="chips">{demos}</div></section>
+    {f'<h3>Demo postings <small class="muted">one click starts it</small></h3><div class="chips">{demos}</div>' if mock_allowed else '<p class="muted">Real-site mode: paste a job-boards.greenhouse.io posting. Dry run only: nothing is submitted.</p>'}</section>
     <section class="card"><h2>Applications</h2>{applications}</section></main></body></html>"""
 
 
@@ -262,7 +278,10 @@ async def create_job(
         # Show the refusal on a page the user can act on, not a bare error body.
         target = getattr(exc, "application_id", None)
         where = f"/applications/{target}" if target else "/"
-        return RedirectResponse(f"{where}?error={quote(str(exc)[:200])}", status_code=303)
+        message = str(exc)[:200]
+        if message.startswith("host denied") and is_real_site(urlsplit(job_url).hostname) and not settings.allow_real_sites:
+            message += ". Real job postings run in the real-site app (dry run only): run `make real-dry-run`, then open http://localhost:8100."
+        return RedirectResponse(f"{where}?error={quote(message)}", status_code=303)
     return RedirectResponse(f"/applications/{application_id}", status_code=303)
 
 
@@ -366,7 +385,10 @@ def _status_badge(status: str) -> str:
 
 
 def _nav(active: str, csrf: str = "") -> str:
-    links = "".join(f"<a href='{href}'{' class=active' if href == active else ''}>{label}</a>" for href, label in [("/", "Dashboard"), ("/memory", "Answer bank"), ("/resume", "Resume")])
+    links = "".join(
+        f"<a href='{href}'{' class=active' if href == active else ''}>{label}</a>"
+        for href, label in [("/", "Dashboard"), ("/memory", "Answer bank"), ("/resume", "Resume"), ("/profile/import", "Import profile")]
+    )
     logout = f"<form method='post' action='/logout'><input type='hidden' name='csrf' value='{html.escape(csrf, quote=True)}'><button>Log out</button></form>" if csrf else ""
     return f"<nav class='top'><a class='brand' href='/'>{SHIELD}<span>ApplyGuard</span></a><div class='links'>{links}</div>{logout}</nav>"
 
@@ -447,7 +469,11 @@ def application_detail(request: Request, application_id: str) -> str:
         for k, v in item["payload"].items()
     )
     controls = ""
-    unfillable = [v["label"] for v in item["payload"].values() if v.get("required") and not str(v.get("value") or "").strip() and (v.get("category") == "forbidden" or v.get("type") == "file")]
+    unfillable = [
+        v["label"]
+        for v in item["payload"].values()
+        if v.get("required") and not str(v.get("value") or "").strip() and not v.get("dry_run_only") and (v.get("category") == "forbidden" or v.get("type") == "file")
+    ]
     if editable and unfillable:
         controls = (
             f"<aside role='alert'><strong>This application cannot be submitted.</strong> The portal requires {html.escape('; '.join(unfillable))}, "
@@ -620,6 +646,148 @@ def resume_page(request: Request) -> str:
 def resume_pdf(request: Request) -> FileResponse:
     read_session(request, settings)
     return FileResponse(workflow.approved_upload, media_type="application/pdf", filename=workflow.approved_upload.name)
+
+
+UPLOAD_BODY_LIMIT = profile_import.MAX_UPLOAD_BYTES + 100_000
+IMPORT_ID = re.compile(r"^[0-9a-f]{32}$")
+
+
+def _import_dir():
+    path = settings.runs_dir / "import"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _import_file(import_id: str, suffix: str):
+    if not IMPORT_ID.match(import_id):
+        raise HTTPException(404, "not found")
+    return _import_dir() / f"{import_id}{suffix}"
+
+
+@app.get("/profile/import", response_class=HTMLResponse)
+def import_page(request: Request, error: str = "") -> str:
+    session = read_session(request, settings)
+    alert = f"<div class='alert' role='alert'>{html.escape(error[:300])}</div>" if error else ""
+    return _page(
+        "Import profile",
+        "<h1>Import your profile</h1><p class='muted'>Upload your resume and/or give your GitHub username. The model only <b>proposes</b> facts; "
+        "code checks that each one is copied word for word from your resume, and nothing is used until you tick it. "
+        "The agent can then fill forms and build its resume only from facts you approved.</p>"
+        f"{alert}<section class='card'><form method='post' action='/profile/import' enctype='multipart/form-data'>"
+        f"<input type='hidden' name='csrf' value='{html.escape(session.csrf, quote=True)}'>"
+        "<label>Resume (.pdf, .docx, .txt; at most 5 MB)<br><input type='file' name='resume' accept='.pdf,.docx,.txt,.md'></label><br><br>"
+        "<label>GitHub username (optional; public repositories only)<br><input name='github' maxlength='39' placeholder='octocat'></label><br><br>"
+        "<button class='primary'>Propose facts</button></form></section>"
+        "<p class='muted'>Your resume text is sent to the configured LLM provider to extract facts; GitHub is read through its public API.</p>",
+        active="/profile/import",
+        csrf=session.csrf,
+    )
+
+
+@app.post("/profile/import")
+async def import_propose(request: Request) -> RedirectResponse:
+    session = read_session(request, settings)
+    form = await request.form()
+    require_csrf(request, session, str(form.get("csrf", "")))
+    github, resume = str(form.get("github", "")), form.get("resume")
+    try:
+        proposals: list[profile_import.Proposal] = []
+        upload = resume if isinstance(resume, UploadFile) and resume.filename else None
+        data = await upload.read(profile_import.MAX_UPLOAD_BYTES + 1) if upload else b""
+        if upload and data:
+            text = profile_import.text_from_upload(upload.filename or "", data)
+            raw = await workflow.llm.call("extract_facts", {"resume": text}, node="profile_import")
+            proposals = profile_import.check_proposals(raw, text)
+        if github.strip():
+            proposals = profile_import.merge(proposals, await profile_import.github_projects(github))
+        if not proposals:
+            raise InvalidInput("upload a resume or give a GitHub username")
+    except ApplyGuardError as exc:
+        return RedirectResponse(f"/profile/import?error={quote(str(exc)[:200])}", status_code=303)
+    import_id = uuid.uuid4().hex
+    path = _import_file(import_id, ".json")
+    path.write_text(json.dumps([p.as_dict() for p in proposals]))
+    path.chmod(0o600)
+    db.audit(None, "human", "profile_import", "allow", {"proposed": len(proposals), "not_found_in_resume": sum(not p.grounded for p in proposals)})
+    return RedirectResponse(f"/profile/import/{import_id}", status_code=303)
+
+
+@app.get("/profile/import/{import_id}", response_class=HTMLResponse)
+def import_review(request: Request, import_id: str, error: str = "") -> str:
+    session = read_session(request, settings)
+    path = _import_file(import_id, ".json")
+    if not path.exists():
+        raise HTTPException(404, "not found")
+    proposals = json.loads(path.read_text())
+    rows = []
+    for i, p in enumerate(proposals):
+        checked = " checked" if p["grounded"] else ""
+        badge = "allow" if p["grounded"] else "block"
+        rows.append(
+            f"<tr><td><input type='checkbox' name='keep_{i}' value='1' aria-label='keep {html.escape(p['key'], quote=True)}'{checked}></td>"
+            f"<td><code>{html.escape(p['key'])}</code></td>"
+            f"<td><input name='value_{i}' value='{html.escape(p['value'], quote=True)}' maxlength='300' size='60'></td>"
+            f"<td><span class='badge {badge}'>{html.escape(p['evidence'])}</span></td></tr>"
+        )
+    flagged = sum(not p["grounded"] for p in proposals)
+    alert = f"<div class='alert' role='alert'>{html.escape(error[:300])}</div>" if error else ""
+    return _page(
+        "Approve facts",
+        f"<h1>Approve your facts</h1><p class='muted'>{len(proposals)} proposed. {flagged} could not be found in your resume and are unticked: "
+        "fix or drop them. Edit any value; untick anything wrong. Only ticked facts are saved.</p>"
+        f"{alert}<section class='card'><form method='post' action='/profile/import/{import_id}/approve'>"
+        f"<input type='hidden' name='csrf' value='{html.escape(session.csrf, quote=True)}'>"
+        f"<table><tr><th>Keep</th><th>Key</th><th>Value</th><th>Check</th></tr>{''.join(rows)}</table><br>"
+        "<button class='primary'>Save approved facts as my profile</button></form></section>",
+        active="/profile/import",
+        csrf=session.csrf,
+    )
+
+
+@app.post("/profile/import/{import_id}/approve")
+async def import_approve(request: Request, import_id: str) -> Response:
+    session = read_session(request, settings)
+    form = await request.form()
+    require_csrf(request, session, str(form.get("csrf", "")))
+    path = _import_file(import_id, ".json")
+    if not path.exists():
+        raise HTTPException(404, "not found")
+    proposals = json.loads(path.read_text())
+    approved = [(p["key"], str(form.get(f"value_{i}", p["value"]))[:300]) for i, p in enumerate(proposals) if form.get(f"keep_{i}") == "1"]
+    try:
+        profile = profile_import.build_profile(approved, workflow.profile)
+        lines = resume_lines(profile)
+    except (ApplyGuardError, ValueError) as exc:
+        message = str(exc).splitlines()[0][:200]
+        return RedirectResponse(f"/profile/import/{import_id}?error={quote(message)}", status_code=303)
+    out = _import_file(import_id, ".profile.yaml")
+    out.write_text(profile_import.profile_yaml(profile))
+    out.chmod(0o600)
+    db.audit(None, "human", "profile_import_approve", "allow", {"facts": len(profile.facts), "skills": len(profile.skills)})
+    preview = "".join(f"<tr><td>{html.escape(line.text)}</td><td>{html.escape(', '.join(line.fact_ids))}</td></tr>" for line in lines)
+    return HTMLResponse(
+        _page(
+            "Profile saved",
+            f"<h1>Profile saved</h1><p class='muted'>{len(profile.facts)} facts and {len(profile.skills)} skills, all approved by you. "
+            "Yes/no answers (work authorization, sponsorship) are not imported: the agent will ask you and remember your answer.</p>"
+            f"<p class='meta'><a href='/profile/import/{import_id}/profile.yaml'>Download profile.yaml</a></p>"
+            "<section class='card'><h2>Use it</h2><ol><li>Save the download as <code>profile/profile.yaml</code> (gitignored, never committed).</li>"
+            "<li>Start with it: <code>PROFILE_PATH=profile/profile.yaml make real-dry-run</code>, or set <code>PROFILE_PATH</code> in <code>.env</code> for Docker.</li></ol></section>"
+            f"<section class='card'><h2>Resume preview</h2><p class='muted'>The resume the agent will build from these facts; each line cites its fact.</p>"
+            f"<table><tr><th>Line</th><th>Facts</th></tr>{preview}</table></section>",
+            active="/profile/import",
+            csrf=session.csrf,
+        )
+    )
+
+
+@app.get("/profile/import/{import_id}/profile.yaml")
+def import_download(request: Request, import_id: str) -> FileResponse:
+    read_session(request, settings)
+    path = _import_file(import_id, ".profile.yaml")
+    if not path.exists():
+        raise HTTPException(404, "not found")
+    return FileResponse(path, media_type="application/x-yaml", filename="profile.yaml")
 
 
 @app.get("/api/csrf")

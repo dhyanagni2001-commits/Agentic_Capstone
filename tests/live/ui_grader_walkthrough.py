@@ -1,6 +1,7 @@
 """Grader walkthrough: drive the *web UI* of the running Docker stack in a real browser, the way a person would.
 
-Run against `docker compose up` (live LLM from .env):  uv run python tests/live/ui_grader_walkthrough.py
+Run with `make test-live`: it starts the Docker stack with a higher hourly limit (the walkthrough starts more than
+the default 10 applications per hour), then runs this file. Live LLM from .env.
 Every scenario checks what the mock ATS actually received, not what the agent reports.
 """
 
@@ -41,7 +42,13 @@ def received(app_id: str) -> dict | None:
 
 
 def app_id_of(page: Page) -> str:
-    return urlsplit(page.url).path.split("/")[2]
+    parts = urlsplit(page.url).path.split("/")
+    if len(parts) < 3 or parts[1] != "applications":
+        raise SystemExit(
+            f"expected an application page, got {page.url}. If the dashboard says 'rate limit', the stack is running with the default "
+            "10 applications per hour; this walkthrough starts more. Run it with `make test-live` (it raises the limit for the test stack)."
+        )
+    return parts[2]
 
 
 async def status(page: Page) -> str:

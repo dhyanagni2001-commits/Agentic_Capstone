@@ -1,6 +1,7 @@
 """Playwright driver. Every request the page makes passes through the navigation guardrail."""
 
 import asyncio
+import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
@@ -23,6 +24,13 @@ SETTLE_JS = """({quiet, min, max}) => new Promise((resolve) => {
   };
   tick();
 })"""
+
+
+NO_OPTIONS = re.compile(r"^(no options|no results|loading|type to search)", re.I)
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\W+", "", text).casefold()
 
 
 class SubmissionUnknown(ExternalServiceError):
@@ -126,7 +134,7 @@ class PlaywrightDriver:
         if len(await self.page.content()) > 2_000_000:
             raise GuardrailBlocked("posting exceeds 2 MB")
         await self.page.wait_for_timeout(150)
-        return await snapshot(self.page)
+        return await self.snapshot()
 
     def _check_hostile(self) -> None:
         if self.hostile:
@@ -148,7 +156,41 @@ class PlaywrightDriver:
         return result
 
     async def snapshot(self) -> dict[str, Any]:
-        return await self._eval(snapshot)
+        snap = await self._eval(snapshot)
+        await self._read_combobox_options(snap)
+        return snap
+
+    async def _open_options(self, field_id: str) -> list[str]:
+        """Open a custom dropdown and return its option labels (from the listbox the control itself points to)."""
+        control = self.page.locator(f'form [id="{field_id}"]').first
+        await control.click()
+        await self.page.wait_for_timeout(250)
+        listbox_id = await control.get_attribute("aria-controls")
+        if not listbox_id:
+            return []
+        options = self.page.locator(f'[id="{listbox_id}"] [role="option"]')
+        return [t.strip() for t in await options.all_inner_texts()]
+
+    async def _read_combobox_options(self, snap: dict) -> None:
+        """Custom (ARIA combobox) dropdowns render their options only while open: open each one, read, close.
+        A combobox with no fixed options is an autocomplete (its suggestions come from typing)."""
+        for field in snap.get("fields", []):
+            if field.get("type") != "select" or field.get("options") or field.get("hidden") or not field.get("field_id"):
+                continue
+            control = self.page.locator(f'form [id="{field["field_id"]}"]').first
+            if not await control.count() or await control.get_attribute("role") != "combobox":
+                continue
+            try:
+                options = await self._open_options(field["field_id"])
+            except Exception:  # noqa: BLE001 - an unreadable widget is left for the human
+                options = []
+            await self.page.keyboard.press("Escape")
+            options = [o for o in options if o and not NO_OPTIONS.match(o)]
+            if options:
+                field["options"] = options[:500]
+            else:
+                field["type"] = "autocomplete"
+        self._check_hostile()
 
     def _locator(self, field_id: str):
         return self.page.locator(f'form [id="{field_id}"], form [name="{field_id}"]').first
@@ -167,6 +209,9 @@ class PlaywrightDriver:
                     return
             return  # no exact option: leave unchecked; verify_page will flag it
         locator = self._locator(field["field_id"])
+        if kind == "autocomplete" or (kind == "select" and await locator.get_attribute("role") == "combobox"):
+            await self._fill_combobox(locator, field, value)
+            return
         if kind in {"select", "select-one"}:
             options = [o.strip() for o in await locator.locator("option").all_inner_texts()]
             if value and value in options:
@@ -177,11 +222,50 @@ class PlaywrightDriver:
             await (locator.check() if value in {"true", "yes", "Yes", True} else locator.uncheck())
         elif kind == "file":
             if value:
-                await locator.set_input_files(value)
+                await locator.set_input_files(value)  # fires input/change itself
+                # Many ATS widgets replace the input with a filename chip once a file is attached, so confirm the
+                # upload from the page instead of touching the (possibly removed) input again.
+                await self._settle(quiet_ms=300, max_ms=3000)
+                if not await locator.count():
+                    name = Path(value).name
+                    if not await self.page.get_by_text(name, exact=False).count():
+                        raise ExternalServiceError(f"upload of {name} was not confirmed by the page")
+            return
         else:
             await locator.fill(value or "")
         await locator.dispatch_event("change")
         await locator.dispatch_event("blur")
+
+    async def _fill_combobox(self, locator, field: dict, value: str | None) -> None:
+        """Type into a custom dropdown and click the matching option. A fixed list needs an exact (normalised) match;
+        an autocomplete takes the first suggestion that starts with the value's first part (e.g. the city).
+        No match leaves it empty, and verify_page flags it like any other mismatch."""
+        if not value:
+            return
+        listbox_id = None
+        queries = [value] if field.get("type") != "autocomplete" else list(dict.fromkeys([value, value.split(",")[0].strip()]))
+        for query in queries:
+            await locator.click()
+            await locator.fill("")
+            await locator.press_sequentially(query, delay=30)
+            listbox_id = await locator.get_attribute("aria-controls")
+            options = self.page.locator(f'[id="{listbox_id}"] [role="option"]') if listbox_id else None
+            if options is None:
+                continue
+            want = _norm(value)
+            prefix = _norm(value.split(",")[0])
+            for _ in range(20):  # suggestions may arrive from the network
+                texts = [t.strip() for t in await options.all_inner_texts()]
+                pick = next((i for i, t in enumerate(texts) if _norm(t) == want), None)
+                if pick is None and field.get("type") == "autocomplete":
+                    pick = next((i for i, t in enumerate(texts) if _norm(t).startswith(prefix) and prefix), None)
+                if pick is not None:
+                    await options.nth(pick).click()
+                    await self._settle(quiet_ms=200, max_ms=1500)
+                    return
+                await self.page.wait_for_timeout(150)
+        await locator.fill("")  # no match: leave nothing typed behind (verify then reports the field as empty)
+        await self.page.keyboard.press("Escape")
 
     async def read_back(self) -> dict[str, dict]:
         await self.page.wait_for_timeout(100)

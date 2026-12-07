@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
-from applyguard.errors import GuardrailBlocked, InvalidInput
+from applyguard.errors import ExternalServiceError, GuardrailBlocked, InvalidInput
 from applyguard.graph.task_schema import from_snapshot
 from applyguard.guardrails.injection import detect_injection
 from applyguard.guardrails.input_validation import validate_job_url
@@ -15,11 +15,16 @@ async def ingest_posting(wf, state: dict) -> dict:
     """Open the posting in the guarded browser and snapshot the first form page."""
     session = await wf.session(state, refill=False)
     raw = await session.driver.open(state["job_url"])
+    if not raw.get("fields"):
+        # e.g. Greenhouse redirects a closed posting to the company's job list (?error=true)
+        raise ExternalServiceError("no application form on this page: the posting may be closed, or the form is on another page")
     try:
         task = from_snapshot(raw)
     except ValidationError as exc:
         raise InvalidInput("posting form is malformed or exceeds limits") from exc
-    posting, submit = urlsplit(state["job_url"]), urlsplit(task["submission_url"])
+    # Compare with the page actually loaded: an allowlisted redirect (boards.greenhouse.io -> job-boards...) was
+    # already checked hop by hop by the network guard, and the landing URL by driver.open().
+    posting, submit = urlsplit(task["url"] or state["job_url"]), urlsplit(task["submission_url"])
     if (posting.scheme, posting.hostname, posting.port) != (submit.scheme, submit.hostname, submit.port):
         raise GuardrailBlocked("navigation: form submits to a different origin than the posting")
     if not validate_job_url(task["submission_url"], wf.settings.allowed_hosts).allowed:

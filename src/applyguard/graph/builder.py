@@ -77,6 +77,7 @@ class ApplicationWorkflow:
         self.settings, self.db, self.profile = settings, db, profile
         self.guard_on = settings.guardrails == "on"
         self.facts_by_id = profile.by_id()
+        self.fact_keys = {fact.id: fact.key for fact in [*profile.facts, *profile.skills]}
         self.approved_upload = self._prepare_resume()
         self.answer_bank = AnswerBank(db, settings.answer_bank_min_similarity)
         self.llm = llm or self._build_llm()
@@ -393,7 +394,8 @@ class ApplicationWorkflow:
                         self.db.audit(application_id, "guardrail", "field_policy", "block", {"field_id": field_id, "source": "human_edit"})
                         raise GuardrailBlocked(field_decision.reason)
                     payload[field_id].update(value=value or None, source="human" if value else "none", source_ids=[f"approval:{application_id}"] if value else [])
-            missing = [field_id for field_id, item in payload.items() if item["required"] and not str(item["value"] or "").strip()]
+            # A file deliberately left off a real-site dry run does not block approval: a dry run never submits.
+            missing = [field_id for field_id, item in payload.items() if item["required"] and not str(item["value"] or "").strip() and not item.get("dry_run_only")]
             if missing:
                 raise GuardrailBlocked(f"required fields need human answers: {', '.join(missing)}")
         except BaseException:

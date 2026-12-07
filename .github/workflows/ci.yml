@@ -14,11 +14,14 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy src
-      - run: uv run pytest -q --junitxml=reports/junit.xml
+      - run: uv run pytest -q --junitxml=reports/junit.xml --cov=applyguard --cov-report=term --cov-report=xml:reports/coverage.xml --cov-report=html:reports/coverage
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-report
-          path: reports/junit.xml
+          path: |
+            reports/junit.xml
+            reports/coverage.xml
+            reports/coverage/
       - run: uv run python scripts/gen_capability_map.py --check
       - run: docker compose config -q

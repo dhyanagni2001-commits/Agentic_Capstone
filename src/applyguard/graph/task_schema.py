@@ -29,19 +29,20 @@ FieldType = Literal[
     "color",
     "select-one",
     "select-multiple",
+    "autocomplete",
 ]
 
 
 class TaskField(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    field_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z][A-Za-z0-9_.:-]*$")
+    field_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:\[\]-]*$")  # ATS ids may start with a digit or hold []; selectors always quote them
     label: str = Field(min_length=1, max_length=2_000)
     type: FieldType = "text"
     required: bool = False
     default_key: str | None = Field(default=None, max_length=128)
     hidden: bool = False
     maxlength: int | None = Field(default=None, ge=1, le=100_000)
-    options: list[str] = Field(default_factory=list, max_length=200)
+    options: list[str] = Field(default_factory=list, max_length=500)  # a country list is ~250
     placeholder: str | None = Field(default=None, max_length=2_000)
     help_text: str | None = Field(default=None, max_length=2_000)
     accept: str | None = Field(default=None, max_length=500)

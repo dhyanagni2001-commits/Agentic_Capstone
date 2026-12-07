@@ -27,3 +27,4 @@ profile/uploads/
 !.env.example
 *.mp4
 reports/
+.coverage

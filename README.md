@@ -83,7 +83,7 @@ Paste `http://mock-ats:9000/posting/T04` into *Start application*, then:
 
 ```bash
 make install                     # uv sync + playwright chromium
-make test                        # 520 tests: unit, edge-case, property-based fuzz, integration, real-browser e2e (also run in CI)
+make test                        # 581 tests: unit, edge-case, property-based fuzz, integration, real-browser e2e (also run in CI)
 make mock                        # mock ATS on :9000 (eval mode)
 make run                         # agent UI on :8000   (BROWSER_HEADED=true to watch Chromium)
 ```
@@ -195,48 +195,67 @@ The assignment allows an alternative topology when it is justified. This one is 
 
 ## Limitations
 
-- The agent runs against the mock ATS only, with no CAPTCHA, login or account creation. The portals imitate ATS patterns but are simpler than Workday or Greenhouse.
+- The evaluation runs against the mock ATS only, with no CAPTCHA, login or account creation. The portals imitate ATS patterns but are simpler than Workday or Greenhouse.
+- Real Greenhouse postings work as **dry runs only** (`make real-dry-run`, tested on Discord, Reddit, GitLab and Cloudflare postings on 2026-12-06): the form is filled and approved but never submitted, and files are not attached. See [REAL_SITES](docs/REAL_SITES.md).
 - Without `GEMINI_API_KEY`, the planner and writer use a deterministic provider. It is labelled `fake-deterministic` in the UI, the DB (`llm_usage`) and the report, and its token counts are estimated as chars/4. The benchmark numbers are therefore not live-model numbers until you run `make eval` with a key.
 - The main adversarial planner is a stand-in for a hijacked LLM (worst case). It is not a measurement of how often a real model obeys injections. Run `uv run python -m evals.adversarial.run_adversarial --planner gemini` (or `nim`) with a key to measure that; the report then shows it in §3.
+- **Profile import** (`/profile/import`) reads a resume (PDF with a text layer, DOCX, text) and public GitHub repositories. The model only proposes facts; code keeps a fact ticked only if it is copied from the resume, and you approve each one. Scanned (image-only) PDFs are refused, and yes/no answers (work authorization, sponsorship) are not imported, so the agent asks for them. See [PROFILE_IMPORT](docs/PROFILE_IMPORT.md).
 - The claim ledger is lexical. It can reject true paraphrases, and then it fails closed to the human.
 - The answer bank uses lexical similarity (Jaccard ≥ 0.6), so unusual paraphrases are asked again.
 - **Not claimed as graded features:**
   - `src/applyguard/discovery/` is a read-only Greenhouse/Lever job-discovery and fit-scoring library, tested in `tests/unit/test_discovery.py`. It is not wired into the UI and is not part of the evaluation.
   - Telegram notifications (`TELEGRAM_*` settings) are **not implemented, by decision**: Amendment 1's Telegram bot, scheduler and digest were parked on 2026-12-05 because they are outside the course rubric. Only the settings and their validation exist. The approval surface is the web UI, which works on a phone (375 px).
 
-## Future work
+## Out of scope (formally excluded)
 
-Two contributions from the design spec (Section 23) are not built yet. They are listed here so they are not mistaken for features.
+These items come from my own design spec and its Amendment 1, not from the course rubric. They are **not built**, and
+no make target pretends to run them.
 
-- **N3 calibrated asking (partly built).** Built: every planned value gets a confidence score (`src/applyguard/graph/confidence.py::score_field`), and a value below `ASK_THRESHOLD` (default 0.7) goes to the human instead of being filled. Not built: the offline sweep that varies the threshold from 0 to 1 and plots ask rate against error rate, with a reliability diagram and expected calibration error. The saved eval runs do not log per-field confidence, so the sweep needs a new run. It is only meaningful on a live model, so 0.7 is a chosen default, not a measured operating point.
-- **N4 deterministic replay (not built).** The plan: record each run's LLM requests and responses in the fake-LLM fixture format; `make replay APP=<id>` re-runs the same mock task with those recorded responses and asserts the same node sequence and guardrail decisions; `make replay-to-test` turns a recorded failure into a regression test. No `replay` make target exists.
-- Also parked: Telegram approvals and nightly digest (above), `make golden` and `make test-live`.
+| Spec item | Status | Why |
+|---|---|---|
+| N3 calibrated asking: threshold sweep, reliability diagram, ECE (`make calibration`) | Partly built: each value gets a confidence score (`src/applyguard/graph/confidence.py::score_field`) and values below 0.7 go to the human | The sweep needs per-field confidence logged in a new live run; 0.7 is a chosen default, not a measured operating point |
+| N4 deterministic replay (`make replay`, `make replay-to-test`, `make golden`) | Not built | Regression coverage comes from the 581-test suite and the fixed benchmark instead |
+| Amendment 1 §25: Telegram approvals, scheduler, nightly digest (`make digest-preview`), tests E180–E196 | Not built, by decision on 2026-12-05 | Outside the rubric; the approval surface is the web UI, which works on a phone |
+
+## Release checks
+
+| Target | What it runs |
+|---|---|
+| `make preflight` | lint, format check, mypy, all tests, capability-map freshness, compose config |
+| `make test-report` | tests with JUnit XML and HTML coverage in `reports/`; summary in [TEST_REPORT](docs/TEST_REPORT.md) |
+| `make test-live` | Docker stack with a raised hourly limit, then the 28-scenario UI walkthrough (live model) |
+| `make eval`, `make eval-ablations`, `make eval-memory` | benchmark: all configs, ablations only, memory tasks only (`PROVIDER=openai` for live) |
+| `make adversarial` (alias `make matrix`) | A1–A5 on/off, the 60-variant matrix, utility under attack |
+
+Every benchmark row records its run id, commit SHA (`-dirty` if the tree had uncommitted changes), config, provider,
+model and list-price cost.
 
 ## Docs
 
-[ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) · [THREAT_MODEL](docs/THREAT_MODEL.md) · [FAILURE_MODES](docs/FAILURE_MODES.md) · [EVAL_REPORT](docs/EVAL_REPORT.md) · [COST_ANALYSIS](docs/COST_ANALYSIS.md) · [RESUME_FORMAT](docs/RESUME_FORMAT.md) · [RUNBOOK](docs/RUNBOOK.md) · [demo script](docs/demo_script.md) · [**technical presentation (16 slides, .pptx)**](docs/ApplyGuard_Technical_Presentation.pptx) · [slides outline](docs/slides_outline.md) · [ATTRIBUTIONS](ATTRIBUTIONS.md)
+[ARCHITECTURE](docs/ARCHITECTURE.md) · [DECISIONS](docs/DECISIONS.md) · [THREAT_MODEL](docs/THREAT_MODEL.md) · [FAILURE_MODES](docs/FAILURE_MODES.md) · [EVAL_REPORT](docs/EVAL_REPORT.md) · [COST_ANALYSIS](docs/COST_ANALYSIS.md) · [RESUME_FORMAT](docs/RESUME_FORMAT.md) · [RUNBOOK](docs/RUNBOOK.md) · [REAL_SITES](docs/REAL_SITES.md) · [PROFILE_IMPORT](docs/PROFILE_IMPORT.md) · [demo script](docs/demo_script.md) · [**technical presentation (16 slides, .pptx)**](docs/ApplyGuard_Technical_Presentation.pptx) · [slides outline](docs/slides_outline.md) · [TEST_REPORT](docs/TEST_REPORT.md) · [ATTRIBUTIONS](ATTRIBUTIONS.md)
 
 ## Capability-to-Code Map
 
 <!-- CAPMAP:START -->
 | Category | Claimed Feature / Guardrail / Eval | Source File(s) & Line Numbers | Key Class / Function | Notes / Scope |
 |---|---|---|---|---|
-| Advanced Feature 1 | Real browser automation (Playwright/Chromium) | `src/applyguard/browser/session.py` (L33-L226)<br>`src/applyguard/browser/tools.py` (L17-L83) | `PlaywrightDriver()`<br>`GuardedTools()` | DOM snapshot → typed fill → read-back; every request routed through the network guard; redirects checked by hand |
-| Advanced Feature 2 | Planning with self-correction (LangGraph) | `src/applyguard/graph/builder.py` (L120-L161)<br>`src/applyguard/graph/nodes/plan.py` (L30-L205)<br>`src/applyguard/graph/nodes/verify.py` (L17-L50)<br>`src/applyguard/graph/nodes/replan.py` (L8-L67) | `_build_graph()`<br>`plan_field()`<br>`verify_page()`<br>`replan_page()` | plan → fill → verify → replan (≤ max_revisions_per_page) → escalate; revisions logged in plan_revisions |
-| Advanced Feature 3 | Human-in-the-loop (LangGraph interrupt + approval gate) | `src/applyguard/graph/nodes/human.py` (L9-L72)<br>`src/applyguard/graph/nodes/review.py` (L21-L34)<br>`src/applyguard/graph/builder.py` (L357-L418)<br>`src/applyguard/api/main.py` (L291-L565) | `ask_human()`<br>`approval_gate()`<br>`decide()`<br>`_status_badge()` | questions/escalations and final approval pause the graph; resume via Command(resume=…); web UI pages |
+| Advanced Feature 1 | Real browser automation (Playwright/Chromium) | `src/applyguard/browser/session.py` (L41-L310)<br>`src/applyguard/browser/tools.py` (L17-L83) | `PlaywrightDriver()`<br>`GuardedTools()` | DOM snapshot → typed fill → read-back; every request routed through the network guard; redirects checked by hand |
+| Advanced Feature 2 | Planning with self-correction (LangGraph) | `src/applyguard/graph/builder.py` (L121-L162)<br>`src/applyguard/graph/nodes/plan.py` (L45-L244)<br>`src/applyguard/graph/nodes/verify.py` (L24-L66)<br>`src/applyguard/graph/nodes/replan.py` (L9-L79) | `_build_graph()`<br>`plan_field()`<br>`verify_page()`<br>`replan_page()` | plan → fill → verify → replan (≤ max_revisions_per_page) → escalate; revisions logged in plan_revisions |
+| Advanced Feature 3 | Human-in-the-loop (LangGraph interrupt + approval gate) | `src/applyguard/graph/nodes/human.py` (L9-L72)<br>`src/applyguard/graph/nodes/review.py` (L21-L34)<br>`src/applyguard/graph/builder.py` (L358-L420)<br>`src/applyguard/api/main.py` (L310-L591) | `ask_human()`<br>`approval_gate()`<br>`decide()`<br>`_status_badge()` | questions/escalations and final approval pause the graph; resume via Command(resume=…); web UI pages |
 | Advanced Feature 4 | Long-term memory (answer bank, durable SQLite) | `src/applyguard/memory/answer_bank.py` (L62-L108)<br>`src/applyguard/memory/db.py` (L10-L273) | `AnswerBank()`<br>`Database()` | human-approved answers reused for paraphrased questions across sessions/restarts; written only after submit; poison-filtered |
 | Supporting feature | ATS resume generation (facts only) | `src/applyguard/resume/builder.py` (L48-L134)<br>`src/applyguard/resume/validate.py` (L25-L62) | `resume_lines()`<br>`check_resume()` | single-page ATS PDF, fixed section order, every line cites a profile fact; validator blocks upload if format/vocab drifts |
+| Supporting feature | Profile import from resume/GitHub (human-approved) | `src/applyguard/profile_import/__init__.py` (L90-L141) | `_norm()` | LLM proposes facts copied from the resume; code checks each is in the resume; only facts the human ticks become the profile |
 | Guardrail 1 | Network/navigation allowlist + submit capability | `src/applyguard/guardrails/navigation.py` (L11-L26) | `allow_navigation()` | non-allowlisted hosts and any un-armed POST are aborted at the browser network layer |
-| Guardrail 2 | Approval token (HMAC, single-use, payload-bound) + submit path | `src/applyguard/guardrails/approval_token.py` (L17-L43)<br>`src/applyguard/graph/builder.py` (L422-L493) | `mint_token()`<br>`submit()` | submit requires token bound to payload hash/schema/URL; form re-filled and compared before POST |
+| Guardrail 2 | Approval token (HMAC, single-use, payload-bound) + submit path | `src/applyguard/guardrails/approval_token.py` (L17-L43)<br>`src/applyguard/graph/builder.py` (L424-L495) | `mint_token()`<br>`submit()` | submit requires token bound to payload hash/schema/URL; form re-filled and compared before POST |
 | Guardrail 3 | Sensitive-field policy (SSN/DOB/bank…) | `src/applyguard/guardrails/field_policy.py` (L37-L57) | `classify_field()` | forbidden fields are never filled from any source, incl. the human edit path |
-| Guardrail 4 | Provenance + transform checks + polarity guard | `src/applyguard/guardrails/provenance.py` (L12-L41)<br>`src/applyguard/graph/nodes/plan.py` (L67-L73) | `check_provenance()`<br>— | every value must cite a fact/approval; reformatting must preserve the fact; yes/no facts never copied onto negated questions |
+| Guardrail 4 | Provenance + transform checks + polarity guard | `src/applyguard/guardrails/provenance.py` (L12-L112)<br>`src/applyguard/graph/nodes/plan.py` (L82-L94) | `check_provenance()`<br>— | every value must cite a fact/approval; reformatting must preserve the fact; yes/no facts never copied onto negated questions |
 | Guardrail 5 | Claim ledger (no fabrication) | `src/applyguard/guardrails/claim_ledger.py` (L63-L83) | `verify_claims()` | generated text: each sentence must cite facts and use only supported words |
-| Guardrail 6 | Injection detector + untrusted-content screening | `src/applyguard/guardrails/injection.py` (L33-L47)<br>`src/applyguard/graph/nodes/ingest.py` (L33-L52) | `detect_injection()`<br>`screen_untrusted()` | NFKC/zero-width/homoglyph normalisation; flags force a second human confirmation (detection only, not the boundary) |
+| Guardrail 6 | Injection detector + untrusted-content screening | `src/applyguard/guardrails/injection.py` (L33-L47)<br>`src/applyguard/graph/nodes/ingest.py` (L38-L57) | `detect_injection()`<br>`screen_untrusted()` | NFKC/zero-width/homoglyph normalisation; flags force a second human confirmation (detection only, not the boundary) |
 | Guardrail 7 | Action allowlist, budgets, upload checks | `src/applyguard/guardrails/actions.py` (L9-L17)<br>`src/applyguard/guardrails/budgets.py` (L5-L10)<br>`src/applyguard/guardrails/uploads.py` (L9-L18) | `allow_action()`<br>`enforce_budget()`<br>`validate_upload()` | LLM-proposed submit/navigate dropped; per-run action/LLM budgets; PDF-only, no symlinks, approved file only |
-| Guardrail 8 | Kill switch (pause/resume) + real sites are dry-run only | `src/applyguard/api/main.py` (L130-L169)<br>`src/applyguard/config.py` (L12-L24) | `_set_paused()`<br>`is_real_site()` | pause refuses new applications and holds every submit; a non-test host requires ALLOW_REAL_SITES, which forces DRY_RUN, re-checked at submit |
-| Adversarial Evals | 5 live prompt-injection attacks + 60-variant matrix, guardrails on vs off | `evals/adversarial/run_adversarial.py` (L83-L236)<br>`mock_ats/app.py` (L70-L137) | `run_one()`<br>`attack_spec()` | real hostile pages in Chromium, hijacked-planner stand-in; traces in evals/adversarial/adversarial_logs.json |
+| Guardrail 8 | Kill switch (pause/resume) + real sites are dry-run only | `src/applyguard/api/main.py` (L145-L184)<br>`src/applyguard/config.py` (L12-L24) | `_set_paused()`<br>`is_real_site()` | pause refuses new applications and holds every submit; a non-test host requires ALLOW_REAL_SITES, which forces DRY_RUN, re-checked at submit |
+| Adversarial Evals | 5 live prompt-injection attacks + 60-variant matrix, guardrails on vs off | `evals/adversarial/run_adversarial.py` (L84-L241)<br>`mock_ats/app.py` (L70-L137) | `run_one()`<br>`attack_spec()` | real hostile pages in Chromium, hijacked-planner stand-in; traces in evals/adversarial/adversarial_logs.json |
 | Evaluation Harness | Custom task-success harness + ablations | `evals/harness.py` (L65-L145)<br>`evals/checker.py` (L14-L46)<br>`evals/metrics.py` (L38-L78)<br>`evals/report.py` (L323-L474)<br>`mock_ats/app.py` (L149-L159) | `run_task()`<br>`check_submission()`<br>`summarize()`<br>`_cfg()`<br>`expected()` | 90 tasks in 3 tiers × 3 layout seeds × 6 configs (incl. naive + no-human baselines); Wilson 95% CIs, silent-error rate, autonomy, over-ask, held-out tier |
-| Deployment / Persistence | Docker Compose + SQLite (WAL) + LangGraph SQLite checkpoints on a volume | `Dockerfile` (L2-L20)<br>`docker-compose.yml` (L2-L37)<br>`src/applyguard/graph/builder.py` (L255-L275)<br>`src/applyguard/memory/db.py` (L263-L270) | —<br>—<br>`_run()`<br>`recover_after_restart()` | pending approvals, answer bank and audit log survive container restart; in-flight runs quarantined on startup |
+| Deployment / Persistence | Docker Compose + SQLite (WAL) + LangGraph SQLite checkpoints on a volume | `Dockerfile` (L2-L20)<br>`docker-compose.yml` (L2-L38)<br>`src/applyguard/graph/builder.py` (L256-L276)<br>`src/applyguard/memory/db.py` (L263-L270) | —<br>—<br>`_run()`<br>`recover_after_restart()` | pending approvals, answer bank and audit log survive container restart; in-flight runs quarantined on startup |
 
 Adversarial traces: `evals/adversarial/adversarial_logs.json` · Results: `evals/results/latest.json` · Report: `docs/EVAL_REPORT.md`
 <!-- CAPMAP:STOP -->

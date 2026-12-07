@@ -11,6 +11,8 @@ facts:
   - {id: F020, key: experience_1, value: "Software Engineer, Example Labs, 2024 to 2025"}
   - {id: F021, key: experience_1_bullet_1, value: "Built Python data pipelines on PostgreSQL that processed 2 million events per day"}
   - {id: F022, key: experience_1_bullet_2, value: "Cut API p95 latency by 40 percent by adding caching and query indexes"}
+  - {id: F025, key: most_recent_employer, value: "Example Labs"}
+  - {id: F026, key: most_recent_job_title, value: "Software Engineer"}
   - {id: F023, key: experience_2, value: "Software Engineering Intern, Demo Corp, Summer 2023"}
   - {id: F024, key: experience_2_bullet_1, value: "Wrote integration tests in pytest that raised coverage from 55 to 85 percent"}
   - {id: F030, key: project_1, value: "ApplyGuard, guarded job-application agent, 2026"}

@@ -58,6 +58,8 @@ def render(kind: str, v: dict[str, Any]) -> str:
         return prompts.WRITE_ANSWER.format(
             max_chars=v["max_chars"], facts=_render_facts(v["facts"]), question=v["question"], posting=posting, connectors=", ".join(sorted(FUNCTION_WORDS)), feedback=feedback
         )
+    if kind == "extract_facts":
+        return prompts.EXTRACT_FACTS.format(resume=v["resume"][:20000].replace("</RESUME_TEXT>", "&lt;/RESUME_TEXT>"))
     if kind == "repair":
         f = v["field"]
         return prompts.REPAIR.format(
@@ -91,7 +93,7 @@ class FakeProvider:
     name, model = "fake", "fake-deterministic"
 
     async def complete(self, kind: str, variables: dict[str, Any], prompt: str) -> tuple[dict, int, int]:
-        handler = {"plan_fields": self._plan, "write_answer": self._write, "repair": self._repair}[kind]
+        handler = {"plan_fields": self._plan, "write_answer": self._write, "repair": self._repair, "extract_facts": self._extract}[kind]
         out = handler(variables)
         # Token counts are ESTIMATES (chars/4) so cost can be projected; they are labelled estimated=True.
         return out, max(1, len(prompt) // 4), max(1, len(json.dumps(out)) // 4)
@@ -134,6 +136,46 @@ class FakeProvider:
                 break
             answer, cited = candidate, [*cited, fact_id]
         return {"answer": answer, "citations": cited}
+
+    def _extract(self, v: dict) -> dict:
+        """Offline resume reader for the ATS format ApplyGuard itself writes (name, contact line, fixed sections)."""
+        lines = [line.strip() for line in v["resume"].splitlines() if line.strip()]
+        facts: list[dict] = []
+        if lines and "@" not in lines[0]:
+            facts.append({"key": "full_name", "value": lines[0]})
+        text = "\n".join(lines)
+        for key, pattern in (("email", r"[\w.+-]+@[\w-]+\.[\w.-]+"), ("phone_e164", r"\+?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}"), ("linkedin_url", r"(?:https?://)?(?:www\.)?linkedin\.com/in/[\w-]+/?")):
+            if found := re.search(pattern, text):
+                facts.append({"key": key, "value": found.group(0)})
+        contact = lines[1].split(" | ") if len(lines) > 1 and " | " in lines[1] else []
+        for part in contact:
+            if "@" not in part and not re.search(r"\d{3}.?\d{4}|https?://|\.com/", part):
+                facts.append({"key": "location", "value": part.strip()})
+                break
+        section, counters, current, bullet = "", {"experience": 0, "project": 0}, "", 0
+        for line in lines[1:]:
+            heading = line.upper().rstrip(":")
+            if heading in {"EDUCATION", "EXPERIENCE", "PROJECTS", "SKILLS"}:
+                section = heading
+                continue
+            is_bullet = line[:1] in {"-", "\u2022", "*"}
+            body = line.lstrip("-\u2022* ").strip()
+            if section == "EDUCATION" and not is_bullet:
+                facts.append({"key": f"degree_{len([f for f in facts if f['key'].startswith('degree_')]) + 1}", "value": body})
+            elif section in {"EXPERIENCE", "PROJECTS"}:
+                kind = "experience" if section == "EXPERIENCE" else "project"
+                if not is_bullet and current and bullet and "," not in body:
+                    facts[-1]["value"] += " " + body  # wrapped bullet continues on the next line
+                elif not is_bullet:
+                    counters[kind] += 1
+                    current, bullet = f"{kind}_{counters[kind]}", 0
+                    facts.append({"key": current, "value": body})
+                elif current:
+                    bullet += 1
+                    facts.append({"key": f"{current}_bullet_{bullet}", "value": body})
+            elif section == "SKILLS":
+                facts += [{"key": "skill", "value": s.strip()} for s in body.split(",") if s.strip()]
+        return {"facts": facts}
 
     def _repair(self, v: dict) -> dict:
         field, value, message = v["field"], v["value"] or "", v["message"] or ""

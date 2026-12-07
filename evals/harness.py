@@ -147,10 +147,28 @@ async def run_config(name: str, ats: str, tasks: list[str], repeats: int, provid
 
 
 def git_sha() -> str | None:
+    """Short HEAD SHA, with "-dirty" when tracked files differ from it (so a result never claims a commit it did not run)."""
     try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True, check=True).stdout.strip()
+        return f"{sha}-dirty" if dirty else sha
     except (OSError, subprocess.CalledProcessError):
         return None
+
+
+PRICES = yaml.safe_load(Path("configs/prices.yaml").read_text())["models"]
+
+
+def row_provenance(run_id: str, config: str, provider: str, model_label: str) -> dict:
+    return {"run_id": run_id, "git_sha": git_sha(), "config": config, "provider": provider, "model": model_label}
+
+
+def row_cost(model_label: str, row: dict) -> float | None:
+    """List-price cost of this session's tokens (None if the model has no entry in configs/prices.yaml)."""
+    price = PRICES.get(model_label.split(":", 1)[-1])
+    if price is None or row.get("tokens_in") is None:
+        return None
+    return round((row["tokens_in"] * price["input"] + row["tokens_out"] * price["output"]) / 1e6, 8)
 
 
 async def main() -> None:
@@ -174,7 +192,9 @@ async def main() -> None:
     async def one(name: str) -> dict:
         async with semaphore:
             run = await run_config(name, args.ats_url, args.tasks, args.repeats, args.provider)
-        (out / f"{name}.jsonl").write_text("\n".join(json.dumps(r) for r in run["results"]) + "\n")
+        provenance = row_provenance(run_id, name, args.provider, run["model"])
+        rows = [{**provenance, **r, "cost_usd": row_cost(run["model"], r)} for r in run["results"]]
+        (out / f"{name}.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
         return {k: v for k, v in run.items() if k != "results"}
 
     runs = list(await asyncio.gather(*(one(name) for name in args.configs)))

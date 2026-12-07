@@ -91,3 +91,13 @@ async def test_normal_approval_still_offers_approve():
         await logged_in(c)
         page = (await c.get(f"/applications/{app_id}")).text
     assert 'value="approve"' in page and "cannot be submitted" not in page
+
+
+async def test_logged_out_browser_is_sent_to_login_but_api_keeps_401():
+    async with client() as c:
+        page = await c.get("/", headers={"accept": "text/html,application/xhtml+xml"})
+        assert page.status_code == 303 and page.headers["location"] == "/login"
+        assert (await c.get("/memory", headers={"accept": "text/html"})).headers["location"] == "/login"
+        api = await c.get("/api/csrf", headers={"accept": "text/html"})
+        assert api.status_code == 401 and api.json() == {"detail": "authentication required"}
+        assert (await c.get("/")).status_code == 401  # non-browser client

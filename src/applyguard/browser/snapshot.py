@@ -29,8 +29,17 @@ SNAPSHOT_JS = r"""
   const visiblePages = pages.filter(p => !p.hidden && getComputedStyle(p).display !== 'none');
   const currentPage = visiblePages.length ? visiblePages[visiblePages.length - 1] : form;
   const pageIndex = pages.length ? pages.indexOf(currentPage) + 1 : 1;
+  const GENERIC = /^(attach|upload|browse|choose file|select)$/i;
   const labelFor = (el) => {
-    if (el.labels && el.labels.length) return el.labels[0].innerText.trim();
+    const own = el.labels && el.labels.length ? el.labels[0].innerText.trim() : '';
+    if (own && !GENERIC.test(own)) return own;
+    // Widget libraries label a control through aria-labelledby or an `<id>-label` element; a file input often
+    // carries only a generic "Attach" label, so prefer the group's heading when one exists.
+    const by = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean).map(i => (document.getElementById(i) || {}).innerText || '').join(' ').trim();
+    if (by) return by;
+    const named = document.getElementById(`${el.id}-label`) || document.getElementById(`upload-label-${el.id}`);
+    if (named && named.innerText.trim()) return named.innerText.trim();
+    if (own) return own;
     if (el.getAttribute('aria-label')) return el.getAttribute('aria-label');
     if (el.placeholder) return el.placeholder;
     return el.name || el.id || '';
@@ -44,6 +53,7 @@ SNAPSHOT_JS = r"""
   if (currentPage) {
     for (const el of currentPage.querySelectorAll('input,select,textarea')) {
       if (['submit', 'button', 'reset', 'image'].includes(el.type)) continue;
+      if (!el.id && !el.name) continue;  // unnamed widget internals (e.g. a combobox's hidden validation input)
       if (el.type === 'radio') {  // one logical field per radio group, options = visible labels
         if (seenRadio.has(el.name)) continue;
         seenRadio.add(el.name);
@@ -58,10 +68,16 @@ SNAPSHOT_JS = r"""
         continue;
       }
       const tag = el.tagName.toLowerCase();
-      const type = tag === 'select' ? 'select' : tag === 'textarea' ? 'textarea' : (el.type || 'text');
+      // A custom dropdown (ARIA combobox) is a select; its options are read by the driver, which opens it.
+      const combobox = el.getAttribute('role') === 'combobox';
+      const type = tag === 'select' || combobox ? 'select' : tag === 'textarea' ? 'textarea' : (el.type || 'text');
+      const rawLabel = labelFor(el);
+      const starred = /\*\s*$/.test(rawLabel);
+      // A file input is often visually hidden behind an "Attach" button: it is a honeypot only if its container is hidden too.
+      const hidden = el.type === 'file' ? isHidden(el) && isHidden(el.closest('div') || el) && !(el.closest('div') && Array.from(el.closest('div').querySelectorAll('button')).some(b => !isHidden(b))) : isHidden(el);
       fields.push({
-        field_id: el.id || el.name, label: labelFor(el).slice(0, 2000), type,
-        required: !!el.required, hidden: isHidden(el), page: pageIndex,
+        field_id: el.id || el.name, label: (rawLabel.replace(/\s*\*\s*$/, '') || rawLabel).slice(0, 2000), type,
+        required: !!el.required || el.getAttribute('aria-required') === 'true' || starred, hidden, page: pageIndex,
         options: tag === 'select' ? Array.from(el.options).filter(o => o.value !== '').map(o => o.text.trim()) : [],
         pattern: el.getAttribute('pattern'), maxlength: el.maxLength > 0 ? el.maxLength : null,
         help_text: helpFor(el), placeholder: el.placeholder || null, accept: el.getAttribute('accept'),
@@ -114,6 +130,18 @@ READ_BACK_JS = r"""
       continue;
     }
     const id = el.id || el.name; let value;
+    if (!id) continue;
+    if (el.getAttribute('role') === 'combobox') {
+      // react-select style: the chosen option is rendered next to the (emptied) input
+      let shown = null, chips = [];
+      for (let a = el.parentElement, i = 0; a && i < 4 && !shown && !chips.length; a = a.parentElement, i++) {
+        shown = a.querySelector('[class*="single-value"],[class*="singleValue"]');
+        chips = Array.from(a.querySelectorAll('[class*="multi-value__label"],[class*="multiValueLabel"]')).map(c => c.innerText.trim());
+      }
+      const errId = el.getAttribute('aria-errormessage'); const errEl = errId && document.getElementById(errId);
+      out[id] = {value: shown ? shown.innerText.trim() : chips.length ? chips.join(', ') : el.value, valid: el.getAttribute('aria-invalid') !== 'true', message: (errEl && errEl.textContent.trim()) || ''};
+      continue;
+    }
     if (el.tagName === 'SELECT') value = el.selectedIndex >= 0 && el.options[el.selectedIndex].value !== '' ? el.options[el.selectedIndex].text.trim() : '';
     else if (el.type === 'checkbox') value = el.checked ? 'true' : '';
     else if (el.type === 'file') value = el.files && el.files.length ? el.files[0].name : '';

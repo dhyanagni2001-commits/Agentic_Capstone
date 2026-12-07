@@ -59,11 +59,22 @@ Limit: 10 applications per hour.
 
 The dashboard also has a **Pause agent** button: while paused, no new application starts and nothing is submitted. Click **Resume** to continue.
 
-## 5. Optional: tests and evals (not needed for the demo)
+## 5. Optional: try a real job posting (dry run)
+
+`make real-dry-run`, then open http://localhost:8100 and paste a `job-boards.greenhouse.io` posting. It fills the real
+form and stops at your approval; it never submits. Details: [REAL_SITES.md](REAL_SITES.md).
+
+## 5b. Optional: use your own resume
+
+Open **Import profile** in the top bar, upload your resume (and/or type your GitHub username), tick the facts that are
+right, and download `profile.yaml`. Save it as `profile/profile.yaml` (gitignored) and start with
+`PROFILE_PATH=profile/profile.yaml make real-dry-run`. Details: [PROFILE_IMPORT.md](PROFILE_IMPORT.md).
+
+## 6. Optional: tests and evals (not needed for the demo)
 
 ```bash
 make install       # once: Python deps + browser
-make test          # 520 automated tests, about 30 seconds
+make test          # 581 automated tests, about 30 seconds
 make adversarial   # the 5 attacks, guardrails off vs on (needs `make mock` running in another terminal)
 ```
 

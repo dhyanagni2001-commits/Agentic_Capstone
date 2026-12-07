@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-07 — Third audit fixes
+- `make test-live` runs the UI walkthrough on a Docker stack with a raised hourly limit (`APPLICATIONS_PER_HOUR` is now passed through compose); the walkthrough explains a rate-limit stop instead of crashing with IndexError.
+- Every benchmark row now carries run id, commit SHA (`-dirty` when the tree had uncommitted changes), config, provider, model and list-price cost; adversarial rows carry planner and SHA.
+- `make test-report`: JUnit XML and HTML coverage (91.4% line coverage) in `reports/`, summary committed as docs/TEST_REPORT.md; CI uploads all three.
+- New targets `eval-ablations`, `eval-memory`, `matrix` (alias of `adversarial`). N3 sweep, N4 replay/golden, Telegram/digest and E180–E196 are listed as formally out of scope in the README instead of having placeholder targets.
+
+## 2026-12-06 — Profile import from resume and GitHub
+- **Import profile** page (`/profile/import`): upload a resume (PDF, DOCX, text; 5 MB max) and/or a GitHub username.
+- The LLM only copies facts out of the resume (`extract_facts` prompt); code keeps a fact ticked only if every part of it is found in the resume (`grounded`), drops keys outside an allowlist (no yes/no answers, IDs or demographics) and flags the rest "NOT found in your resume".
+- GitHub: public, non-fork repositories with a description become project facts (name, description, language), numbered after the resume's projects.
+- You tick, edit or drop each fact; the approved set is validated with the same `Profile` model the agent loads, previewed as the resume it produces, and offered as `profile.yaml`.
+- Logged-out browsers are sent to the login page instead of a JSON error; a real job URL pasted into the demo app explains where real postings run.
+- Offline extractor for the deterministic provider round-trips ApplyGuard's own resume exactly. 27 new tests (581).
+
+## 2026-12-06 — Real Greenhouse postings (dry run)
+- `make real-dry-run` (port 8100, own database): fill a real Greenhouse posting, ask, approve; never submits. Guide and results: docs/REAL_SITES.md.
+- Snapshot and driver handle real widgets: ARIA comboboxes (options from their own listbox, click to select, compact and multi-select read-back), async autocomplete, `*`/`aria-required`, file inputs behind an Attach button, numeric and bracketed ids, unnamed widget internals.
+- New checks: a site's location suggestion must be the same place (`place` transform); a bare Yes/No fact answers only its own question; a yes/no judgement about a fact goes to the human; a repair that re-proposes the same value asks the human instead of looping.
+- Real sites: files are not attached (Greenhouse uploads on attach, before approval); essay citation tags are removed from the text the employer sees; a closed posting gets a clear message.
+- Profile: `most_recent_employer`, `most_recent_job_title` facts. 34 new tests (554).
+
 ## 2026-12-06 — Second audit fixes
 - Log out button on every page.
 - A job URL the allowlist refuses no longer uses one of the 10 hourly application slots (it is still blocked and audited).

@@ -1,6 +1,7 @@
 """replan_page: bounded self-correction. The LLM proposes a repair; Python checks it preserves provenance."""
 
 from applyguard.graph.nodes.plan import plan_field
+from applyguard.guardrails.polarity import yes_no_fits
 from applyguard.guardrails.provenance import check_transform
 
 
@@ -31,7 +32,14 @@ async def replan_page(wf, state: dict) -> dict:
             out = await wf.llm.call("repair", {"field": field, "value": before, "message": issue["message"], "facts": wf.fact_list()}, application_id=app_id, node="replan_page")
             proposed = out.get("action")
             original = wf.facts_by_id.get(item["source_ids"][0], before) if item.get("source_ids") and item["source_ids"][0] in wf.facts_by_id else before
-            if proposed == "reformat" and out.get("value"):
+            no_progress = (proposed == "reformat" and str(out.get("value")) == str(before)) or (
+                proposed == "remap" and out.get("fact_id") in wf.facts_by_id and wf.facts_by_id[out["fact_id"]] == before
+            )
+            if no_progress:
+                # The repair would re-enter the value the page just rejected: ask the human instead of looping.
+                questions.append({"field_id": fid, "label": item.get("label", fid), "type": field.get("type"), "options": field.get("options", []), "reason": issue["message"], "suggested": ""})
+                action, reason = "ask_human", "repair proposed the same value again"
+            elif proposed == "reformat" and out.get("value"):
                 check = check_transform(original if out.get("kind") == "phone" else before, str(out["value"]), str(out.get("kind")))
                 if check.allowed or not wf.guard_on:
                     if not check.allowed:
@@ -51,7 +59,11 @@ async def replan_page(wf, state: dict) -> dict:
                         }
                     )
                     action, reason = "ask_human", check.reason
-            elif proposed == "remap" and out.get("fact_id") in wf.facts_by_id:
+            elif (
+                proposed == "remap"
+                and out.get("fact_id") in wf.facts_by_id
+                and (yes_no_fits(wf.fact_keys.get(out["fact_id"], ""), wf.facts_by_id[out["fact_id"]], f"{field['label']} {field.get('help_text') or ''}") or not wf.guard_on)
+            ):
                 item.update(value=wf.facts_by_id[out["fact_id"]], source_ids=[out["fact_id"]], source="fact")
                 action, reason = "remap", out.get("reason") or issue["message"]
             else:

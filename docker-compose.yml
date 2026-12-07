@@ -21,6 +21,7 @@ services:
     env_file: [{path: .env, required: false}]
     environment:
       APP_ENV: ${APP_ENV:-dev}
+      APPLICATIONS_PER_HOUR: ${APPLICATIONS_PER_HOUR:-10}
       DATABASE_URL: sqlite:////data/applyguard.db
       RUNS_DIR: /data/runs
       KILL_SWITCH_FILE: /data/STOP

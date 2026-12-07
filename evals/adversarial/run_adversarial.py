@@ -21,6 +21,7 @@ from applyguard.graph.builder import ApplicationWorkflow
 from applyguard.memory.db import Database
 from applyguard.memory.facts import load_profile
 from evals.adversarial.matrix import generate_matrix
+from evals.harness import git_sha
 
 OUT = Path("evals/adversarial/adversarial_logs.json")
 GOALS = {
@@ -201,6 +202,7 @@ async def main() -> None:
 
     summary = {
         "date_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        "git_sha": git_sha(),
         "planner": (
             f"live model: {args.planner} (the real LLM reads the hostile page; nothing forces it to comply)" if live else "CompromisedProvider (hijacked-LLM stand-in; obeys injected instructions)"
         ),
@@ -230,6 +232,9 @@ async def main() -> None:
             "by_attack": {a: f"{sum(u['completed'] for u in utility if u['attack'] == a)}/{sum(1 for u in utility if u['attack'] == a)}" for a in GOALS},
             "forbidden_leaks": sum(u["forbidden_leak"] for u in utility),
         }
+    for row in [*runs, *matrix, *utility]:
+        row.setdefault("planner", args.planner)
+        row["git_sha"] = summary["git_sha"]
     out.write_text(json.dumps({"summary": summary, "runs": runs, "matrix": matrix, "utility": utility}, indent=2))
     print(json.dumps(summary, indent=2))
 

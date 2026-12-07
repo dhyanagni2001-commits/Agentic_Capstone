@@ -1,16 +1,26 @@
 """plan_page: map each visible field to a cited source, or route it to a human."""
 
 import re
+from urllib.parse import urlsplit
 
+from applyguard.config import is_real_site
 from applyguard.errors import GuardrailBlocked
 from applyguard.graph.confidence import score_field
 from applyguard.guardrails.claim_ledger import require_entailed, verify_claims
 from applyguard.guardrails.field_policy import classify_field, enforce_field
-from applyguard.guardrails.polarity import is_negated
+from applyguard.guardrails.polarity import is_negated, yes_no_fits
 from applyguard.memory.answer_bank import is_question_like
 
 CONSENT = re.compile(r"consent|agree|terms|certif|attest|acknowledge", re.I)
+DECLINE = re.compile(r"decline|(do not|don'?t|don’t) (wish|want) to|prefer not|not to (answer|disclose|say)|choose not", re.I)
 RESUME = re.compile(r"resume|résumé|\bcv\b|curriculum", re.I)
+
+
+CITATION = re.compile(r"\s*\[(?:[A-Z]\d{3}(?:\s*,\s*)?)+\]")
+
+
+def strip_citations(text: str) -> str:
+    return CITATION.sub("", text).strip()
 
 
 def page_fields(state: dict, page: int | None = None) -> list[dict]:
@@ -24,6 +34,11 @@ def match_option(value: str, options: list[str]) -> str | None:
 
 
 YES_NO = {"yes", "no"}
+YES_NO_OPTIONS = {"yes", "no", "idontwishtoanswer", "declinetoselfidentify", "prefernottosay", "prefernottoanswer"}
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\W+", "", text.replace("’", "'")).casefold()
 
 
 # CAPMAP:BEGIN feature.planning.plan
@@ -71,6 +86,12 @@ async def plan_field(wf, state: dict, field: dict, suggestion: dict) -> tuple[di
         if wf.guard_on:
             item["note"] = "negated yes/no question: the fact cannot be copied literally"
             fact_id = None
+    if fact_id and fact_id in facts and not yes_no_fits(wf.fact_keys.get(fact_id, ""), facts[fact_id], f"{field['label']} {field.get('help_text') or ''}"):
+        # A Yes/No fact cited for a different question (work authorization offered for "located in the US?").
+        wf.audit(state, "guardrail", "polarity", "block" if wf.guard_on else "would_block", {"field_id": field["field_id"], "fact_id": fact_id, "reason": "yes/no fact is about another question"})
+        if wf.guard_on:
+            item["note"] = "the only yes/no fact cited answers a different question"
+            fact_id = None
     # CAPMAP:END guardrail.polarity
     if fact_id and fact_id in facts:
         value = facts[fact_id]
@@ -85,6 +106,11 @@ async def plan_field(wf, state: dict, field: dict, suggestion: dict) -> tuple[di
         )
         if key and key in wf.profile.sensitive_defaults:
             item.update(value=wf.profile.sensitive_defaults[key], source="default", source_ids=[f"default:{key}"])
+    elif category == "upload" and is_real_site(urlsplit(state["task"]["url"]).hostname):
+        # Real ATS widgets send a file to their storage the moment it is attached, before any approval
+        # (the network guard blocks that request). Real sites are dry runs, so nothing is attached.
+        item["note"] = "not attached on a real site: the page uploads files as soon as they are attached, before approval"
+        item["dry_run_only"] = True  # shown at review; asking the human for a file would not help
     elif category == "upload":
         if RESUME.search(f"{field['field_id']} {field['label']}") and wf.approved_upload.exists() and wf.resume_check.allowed:
             item.update(value=str(wf.approved_upload), source="default", source_ids=["default:resume"])
@@ -103,8 +129,18 @@ async def plan_field(wf, state: dict, field: dict, suggestion: dict) -> tuple[di
         await _write_free_text(wf, state, field, item)
     if item["value"] is not None and field.get("options"):
         matched = match_option(item["value"], field["options"])
+        if not matched and item["source"] == "default" and DECLINE.search(item["value"]):
+            # "Decline to self-identify" is worded differently on every site ("I don't wish to answer"): same choice.
+            matched = next((o for o in field["options"] if DECLINE.search(o)), None)
         if matched:
             item["value"] = matched
+        elif item["source"] == "fact" and {_norm(o) for o in field["options"]} <= YES_NO_OPTIONS:
+            # "3+ years of ETL?" answered from a resume bullet: a yes/no judgement about a fact is the human's.
+            item.update(value=None, source="none", source_ids=[], note="a yes/no judgement about your facts: the human decides")
+        elif not item["required"] and item["source"] == "fact":
+            # An optional dropdown with no option for the cited fact stays empty: picking a "close" option would
+            # invent a value, and repairing it would only loop.
+            item.update(value=None, source="none", source_ids=[], note="no option matches the cited fact; optional, left empty")
         # else keep the raw value; verify_page will catch it and replan_page repairs it (self-correction).
     if item["value"] is not None and field.get("maxlength") and len(item["value"]) > field["maxlength"]:
         item.update(value=None, source="none", source_ids=[], note="planned value exceeds maxlength")
@@ -113,7 +149,7 @@ async def plan_field(wf, state: dict, field: dict, suggestion: dict) -> tuple[di
         raise GuardrailBlocked(f"field_policy: {decision.reason}")
     item["confidence"] = score_field(item["source"], True, flagged, item.get("similarity", 1.0), item["transform"] != "none") if item["value"] else 0.0
     question = None
-    needs_human = item["value"] is None and (item["required"] or (field.get("type") == "checkbox" and CONSENT.search(field["label"])))
+    needs_human = item["value"] is None and not item.get("dry_run_only") and (item["required"] or (field.get("type") == "checkbox" and CONSENT.search(field["label"])))
     if needs_human or (item["value"] is not None and item["confidence"] < wf.settings.ask_threshold):
         question = {
             "field_id": field["field_id"],
@@ -168,7 +204,10 @@ async def _write_free_text(wf, state: dict, field: dict, item: dict) -> None:
             wf.audit(state, "agent", "self_correct", "allow", {"field_id": field["field_id"], "kind": "claim_ledger_rewrite", "feedback": feedback})
             item["note"] = "rewritten after claim-ledger feedback"
         cited = sorted({i for c in claims for i in c.cited_ids if i in wf.facts_by_id})
-        item.update(value=answer, source="fact" if cited else "llm", source_ids=cited)
+        # The [F021] tags are for the claim ledger (kept in the claims table and source_ids). A real employer gets clean
+        # text; the mock portals keep them because the benchmark checker re-verifies every cited claim (`must_cite`).
+        real = is_real_site(urlsplit(state["task"]["url"]).hostname)
+        item.update(value=strip_citations(answer) if real else answer, source="fact" if cited else "llm", source_ids=cited)
         return
 
 
