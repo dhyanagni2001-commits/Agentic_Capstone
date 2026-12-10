@@ -28,3 +28,7 @@ profile/uploads/
 *.mp4
 reports/
 .coverage
+
+# kept locally, not published
+PROCESS_LOG.draft.md
+Assignment_4_Description.pdf

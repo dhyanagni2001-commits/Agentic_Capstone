@@ -86,7 +86,7 @@ def _docx_text(data: bytes) -> str:
     return text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&apos;", "'")
 
 
-# CAPMAP:BEGIN feature.profile_import
+# CAPMAP:BEGIN feature.profile_import grounded
 # ---------------------------------------------------------------- grounding (the guardrail)
 def _norm(text: str) -> str:
     text = text.replace("–", "-").replace("—", "-").replace("•", " ").replace("’", "'")

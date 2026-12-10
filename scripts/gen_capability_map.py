@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCAN = ["src", "mock_ats", "evals", "Dockerfile", "docker-compose.yml"]
-MARK = re.compile(r"CAPMAP:(BEGIN|END) ([\w.]+)")
+MARK = re.compile(r"CAPMAP:(BEGIN|END) ([\w.]+)(?: (\w+))?")  # optional 3rd word on BEGIN names the key symbol
 DEF = re.compile(r"^\s*(?:async def|def|class) (\w+)")
 
 # (category, claim, [marker keys], notes). Order = README order.
@@ -111,7 +111,7 @@ ROWS = [
 
 def scan() -> dict[str, tuple[str, int, int, str]]:
     found: dict[str, tuple[str, int, int, str]] = {}
-    open_marks: dict[str, tuple[str, int]] = {}
+    open_marks: dict[str, tuple[str, int, str | None]] = {}
     files = [p for s in SCAN for p in ([ROOT / s] if (ROOT / s).is_file() else sorted((ROOT / s).rglob("*.py")))]
     for path in files:
         lines = path.read_text().splitlines()
@@ -119,13 +119,13 @@ def scan() -> dict[str, tuple[str, int, int, str]]:
             m = MARK.search(line)
             if not m:
                 continue
-            kind, key = m.groups()
+            kind, key, named = m.groups()
             rel = str(path.relative_to(ROOT))
             if kind == "BEGIN":
-                open_marks[key] = (rel, number)
+                open_marks[key] = (rel, number, named)
             elif key in open_marks:
-                file, start = open_marks.pop(key)
-                symbol = next((d.group(1) for d in map(DEF.match, lines[start:number]) if d), "—")
+                file, start, named = open_marks.pop(key)
+                symbol = named or next((d.group(1) for d in map(DEF.match, lines[start:number]) if d), "—")
                 found[key] = (file, start + 1, number - 1, symbol)
     return found
 
