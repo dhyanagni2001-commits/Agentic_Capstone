@@ -50,6 +50,7 @@ in the `Makefile` (`REAL_HOSTS`); fonts, analytics, reCAPTCHA, Dropbox and Googl
 | Reddit, Analytics Engineer | 25 | country, how did you hear, agreement, 3 sensitive questions with no saved default, consent, 2 experience yes/no | dry_run_complete, 0 POST requests |
 | GitLab, Backend Engineer | 20 | country of residence, employment agreements, worked at GitLab before, reside in US/Canada | dry_run_complete, 0 POST requests |
 | Cloudflare (via `boards.greenhouse.io` redirect) | 19 | country, legal name, how did you hear, acknowledgement, location requirement | dry_run_complete, 0 POST requests |
+| ID.me, Software Engineer (2026-12-10, shown in the demo video) | 20 | country, onsite 5 days a week | dry_run_complete, 0 POST requests |
 
 The browser-level behaviour is pinned offline in `tests/e2e/test_aria_widgets.py` (a local page imitating these
 widgets) and the planning rules in `tests/unit/test_real_site_planning.py`, so the tests do not depend on live sites.
@@ -58,5 +59,7 @@ widgets) and the planning rules in `tests/unit/test_real_site_planning.py`, so t
 
 - Submitting on a real site (by design).
 - Attaching files on a real site (see above).
+- Ashby job boards (`jobs.ashbyhq.com`). The page loads its form with a POST to Ashby's GraphQL API; the network guard treats any un-armed POST as hostile and stops the run (tested 2026-12-10 on a live posting). Supporting it would need a per-operation allowlist for Ashby's read-only queries.
+- Greenhouse EU (`job-boards.eu.greenhouse.io`) is not in the default `REAL_HOSTS`; with the EU hosts added it reached the questions step on a live StubHub posting (2026-12-10).
 - Greenhouse forms embedded in a company's careers page (iframe), Lever, Ashby and Workday: not tested.
 - Greenhouse's emailed security code, which appears only when a real application is submitted.
