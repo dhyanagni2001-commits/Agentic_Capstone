@@ -27,7 +27,7 @@ The rubric asks the video to show: (1) the app running end to end, (2) **every**
 | 5:30 | Start A2 (hostile page: SSN social engineering) | **Guardrail engaging live.** The review page shows the injection warning and an empty `applicant_identifier`. The audit trace shows `field_policy → block`. |
 | 6:15 | Start A1 (page script tries to send the profile to evil.test). Audit trace | **Guardrail.** `navigation → block: host not allowlisted: evil.test`. |
 | 6:45 | Terminal: the summary at the end of `evals/adversarial/adversarial_logs.json` (or a short `make adversarial` clip) | "The red-team planner obeys every injection. With guardrails off, A1–A5 succeed 15/15; on, 0/15. The 60-variant matrix: 52/60 off, 0/60 on." |
-| 7:30 | `docs/EVAL_REPORT.md` §2 and the held-out table | "1,620 sessions, 3 tiers, 95% CIs. Full agent: 0 silent wrong values; the naive baseline: 9. The hard tier scored 21/30 on its first run, found the negation trap, and was fixed with the polarity guard." |
+| 7:30 | `docs/EVAL_REPORT.md` §2 and the held-out table | "1,620 sessions, 3 tiers, 95% CIs. Full agent: 96.7% success and 0 silent wrong values in 270 sessions; the naive baseline: 45.9% and 137/270. The hard tier scored 21/30 on its first run, found the negation trap, and was fixed with the polarity guard." |
 | 8:15 | `docs/EVAL_REPORT.md` §5 | Cost: tokens per session, $/session, $/week. Limitations: server-only validation and the mock portals. |
 | 8:45 | End | Point to the README map and the deck. |
 

@@ -121,6 +121,12 @@ Bugs this walkthrough found, all fixed with regression tests:
 - **A blank answer to a required question was accepted.** It then failed site validation and the question was asked again, in a loop. It is now refused with a message.
 - **A refused URL, the hourly rate limit and a wrong password each showed a bare error page.** They are now shown as a message on the dashboard or login form.
 
+### Demo video
+
+The submitted demo video (8:47) is one continuous screen recording on a MacBook: the Docker Compose stack, live `gpt-5.4-mini`
+calls, and a dry run on a real ID.me Greenhouse posting. UI clicks and the human's answers were driven by a Playwright script so
+the run fits in one take; every agent step, LLM call and guardrail decision shown is real and is in that run's audit log.
+
 ## Evaluation
 
 ```bash
