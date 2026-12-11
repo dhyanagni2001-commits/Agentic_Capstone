@@ -1,5 +1,5 @@
 // Builds docs/ApplyGuard_Technical_Presentation.pptx (16 slides, the 5 rubric topics are tagged T1–T5).
-// Every number is copied from docs/EVAL_REPORT.md (run 20261129T174313Z, adversarial run 2026-11-29).
+// Every number is copied from docs/EVAL_REPORT.md (run 20261207T063728Z on 5a6d560, adversarial run 2026-12-07).
 // Usage: make deck   (installs pptxgenjs into docs/deck/node_modules, which is git-ignored)
 const path = require("path");
 const pptxgen = require("pptxgenjs");
@@ -231,7 +231,7 @@ section("T2 Capabilities and limitations");
     "Human answers are reused for paraphrased questions in later sessions (Jaccard ≥ 0.6)",
     "Written only after approval and a confirmed submission; injection-poisoned answers rejected",
     "Survives restart: Docker volume holds the DB and checkpoints; a pending approval resumed after `docker compose restart`",
-    "Measured: 30 reuses; human interventions per session 0.42 with memory vs 0.53 without",
+    "Measured: 239 reuses; human interventions per session 0.52 with memory vs 0.76 without",
   ], { x: 6.95, y: 2.15, w: 5.6, h: 4.1, fontSize: 14 });
   s.addNotes("graph/nodes/human.py, graph/nodes/review.py, api/main.py; memory/answer_bank.py, memory/db.py recover_after_restart().");
 }
@@ -254,7 +254,7 @@ section("T2 Capabilities and limitations");
   s.addText("Does not work / out of scope", { x: 6.95, y: 1.6, w: 5.6, h: 0.45, isTextBox: true, fontSize: 18, bold: true, color: CORAL, margin: 0 });
   bullets(s, [
     "Rules enforced only by the server (H13–H15): 0/9. Submission rejected, token single-use, so it goes back to the human",
-    "CAPTCHA, logins and real Workday/Greenhouse portals",
+    "CAPTCHA, logins, Workday/Ashby; real Greenhouse runs dry-run only (never submits)",
     "Claim ledger is lexical: it can reject a true paraphrase (fails closed to the human)",
     "Earlier run: 1 silent error in 270 (memory crossed polarity). Fixed; re-run on 5a6d560: 0/270",
     "Autonomy is 47.8%: the agent asks rather than guesses",
@@ -312,7 +312,7 @@ section("T4 Evaluation results and metrics");
     ["hard H01–H30 (held out)", "30", "date and country inference, placeholder-only labels, stale prefills, server-only validation, late-rendered fields, degree trap, negation trap, min-length essay, salary"],
   ], { x: 0.6, y: 1.45, w: 7.6, colW: [2.0, 0.8, 4.8], fontSize: 12 });
   bullets(s, [
-    ["Sample: ", "90 tasks × 3 layout seeds × 6 configs = 1,620 sessions (2026-11-29)"],
+    ["Sample: ", "90 tasks × 3 layout seeds × 6 configs = 1,620 sessions (2026-12-07, commit 5a6d560)"],
     ["Layout seeds ", "shuffle field and option order; the truth does not change"],
     ["Scoring ", "reads what the ATS received, not the agent's self-report"],
     ["Simulated human ", "answers from a hidden ground-truth oracle"],
@@ -361,7 +361,7 @@ section("T4 Evaluation results and metrics");
 {
   const s = slide(); tag(s, "T4 Cost");
   s.addText("Cost and deployment topology", { placeholder: "title" });
-  stat(s, 0.6, 1.5, 3.0, "1,636", "measured tokens in per session (299 out, 2.46 LLM calls), live full config");
+  stat(s, 0.6, 1.5, 3.0, "1,656", "measured tokens in per session (296 out, 2.37 LLM calls), live full config");
   stat(s, 3.8, 1.5, 3.0, "$0.0026", "per session on gpt-5.4-mini list prices ($0.26 per 100)");
   stat(s, 7.0, 1.5, 2.7, "$1.51", "per week, local Docker 24×7 (electricity)");
   stat(s, 9.9, 1.5, 2.8, "$11.26", "per week on an optional GCE e2-standard-2 VM");
@@ -383,7 +383,7 @@ section("T5 Future improvements");
     ["1", "More models", "Run the same 1,620 sessions on Gemini and NIM next to the gpt-5.4-mini numbers."],
     ["2", "Server-side validation", "Read the 422 response, repair the field, and ask the human to re-approve the changed payload (new token)."],
     ["3", "Semantic claim ledger", "Entailment check alongside the lexical one, to stop rejecting true paraphrases."],
-    ["4", "Real portals", "Read-only dry runs on public Greenhouse/Lever forms; login and CAPTCHA handoff to the human."],
+    ["4", "Real portals", "Greenhouse dry runs work today; next: hand the filled form to the user to submit, plus Lever/Ashby and CAPTCHA handoff."],
     ["5", "Fewer over-asks", "Country and degree inference with a provenance-checked rule, aimed at the 17.8% derivable asks."],
   ];
   items.forEach(([n, h, b], i) => {
