@@ -32,3 +32,9 @@ reports/
 # kept locally, not published
 PROCESS_LOG.draft.md
 Assignment_4_Description.pdf
+
+# superseded benchmark runs (kept locally, not needed in the repo)
+evals/results/20261129T173056Z/
+evals/results/20261129T174313Z/
+evals/results/20261201T052650Z/
+evals/results/20261201T064745Z/
