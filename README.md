@@ -65,7 +65,7 @@ Paused runs (`interrupt()`) are checkpointed in SQLite on the `appdata` volume, 
 ## Quick start (Docker)
 
 ```bash
-cp .env.example .env            # optional: add GEMINI_API_KEY; without it the labelled deterministic provider is used
+cp .env.example .env            # optional: set LLM_PROVIDER=openai + OPENAI_API_KEY (or a Gemini/NIM key); without a key the labelled deterministic provider is used
 docker compose up --build -d
 open http://localhost:8000/login   # dev login: admin / applyguard (change UI_PASSWORD_HASH outside dev)
 ```
@@ -202,9 +202,9 @@ The assignment allows an alternative topology when it is justified. This one is 
 ## Limitations
 
 - The evaluation runs against the mock ATS only, with no CAPTCHA, login or account creation. The portals imitate ATS patterns but are simpler than Workday or Greenhouse.
-- Real Greenhouse postings work as **dry runs only** (`make real-dry-run`, tested on Discord, Reddit, GitLab and Cloudflare postings on 2026-12-06): the form is filled and approved but never submitted, and files are not attached. See [REAL_SITES](docs/REAL_SITES.md).
-- Without `GEMINI_API_KEY`, the planner and writer use a deterministic provider. It is labelled `fake-deterministic` in the UI, the DB (`llm_usage`) and the report, and its token counts are estimated as chars/4. The benchmark numbers are therefore not live-model numbers until you run `make eval` with a key.
-- The main adversarial planner is a stand-in for a hijacked LLM (worst case). It is not a measurement of how often a real model obeys injections. Run `uv run python -m evals.adversarial.run_adversarial --planner gemini` (or `nim`) with a key to measure that; the report then shows it in §3.
+- Real Greenhouse postings work as **dry runs only** (`make real-dry-run`, tested on Discord, Reddit, GitLab and Cloudflare postings on 2026-12-06 and on ID.me in the demo video): the form is filled and approved but never submitted, and files are not attached. See [REAL_SITES](docs/REAL_SITES.md).
+- Without an LLM key, the planner and writer use a deterministic provider. It is labelled `fake-deterministic` in the UI, the DB (`llm_usage`) and the report, and its token counts are estimated as chars/4. The reported benchmark is the live gpt-5.4-mini run (`evals/results/20261207T063728Z`); the deterministic run is shown next to it only as a baseline.
+- The main adversarial planner is a stand-in for a hijacked LLM (worst case), so the result measures the guardrails, not model refusal. The same attacks were also run with real gpt-5.4-mini as the planner (`evals/adversarial/adversarial_live_openai.json`, EVAL_REPORT §3).
 - **Profile import** (`/profile/import`) reads a resume (PDF with a text layer, DOCX, text) and public GitHub repositories. The model only proposes facts; code keeps a fact ticked only if it is copied from the resume, and you approve each one. Scanned (image-only) PDFs are refused, and yes/no answers (work authorization, sponsorship) are not imported, so the agent asks for them. See [PROFILE_IMPORT](docs/PROFILE_IMPORT.md).
 - The claim ledger is lexical. It can reject true paraphrases, and then it fails closed to the human.
 - The answer bank uses lexical similarity (Jaccard ≥ 0.6), so unusual paraphrases are asked again.
